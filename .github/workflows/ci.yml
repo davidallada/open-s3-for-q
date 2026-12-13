@@ -95,7 +95,7 @@ jobs:
           grep -q '^IBM Plex (internal/admin/static/fonts), SIL Open Font License 1.1$' qpkg/shared/THIRD_PARTY_NOTICES
       - name: service script, linted and run against the binary
         run: |
-          shellcheck -s sh qpkg/shared/open-s3-for-q.sh test/qpkg/service_test.sh scripts/build-qpkg.sh qpkg/package_routines scripts/repo-xml.sh
+          shellcheck -s sh qpkg/shared/open-s3-for-q.sh test/qpkg/service_test.sh scripts/build-qpkg.sh qpkg/package_routines scripts/repo-xml.sh scripts/prepare-release.sh
           sh test/qpkg/service_test.sh qpkg/x86_64/open-s3-for-q
       # App Center reads repository.xml from main, so it must name the version qpkg.cfg builds.
       # Only <cachechk>, the time it was made, may differ.

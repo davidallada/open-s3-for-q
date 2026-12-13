@@ -1,0 +1,22 @@
+#!/bin/sh
+# Make the edits of a release PR, from the repository root:
+#   scripts/prepare-release.sh [VERSION]
+# Without VERSION, the patch number of QPKG_VER goes up by one. It sets QPKG_VER in
+# qpkg/qpkg.cfg, regenerates repository.xml for it, and turns CHANGELOG.md's [Unreleased]
+# section into the new version's, dated today (UTC). It prints the version.
+set -eu
+
+current=$(sed -n 's/^QPKG_VER="\(.*\)"$/\1/p' qpkg/qpkg.cfg)
+version=${1:-}
+if [ -z "$version" ]; then
+    version=$(echo "$current" | awk -F. '{ printf "%d.%d.%d", $1, $2, $3 + 1 }')
+fi
+echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "version $version is not X.Y.Z" >&2; exit 2; }
+[ "$version" != "$current" ] || { echo "QPKG_VER is already $version" >&2; exit 2; }
+grep -q "^## \[$version\]" CHANGELOG.md && { echo "CHANGELOG.md already has $version" >&2; exit 2; }
+grep -q '^## \[Unreleased\]$' CHANGELOG.md || { echo "CHANGELOG.md has no '## [Unreleased]' line" >&2; exit 2; }
+
+sed -i "s/^QPKG_VER=\".*\"$/QPKG_VER=\"$version\"/" qpkg/qpkg.cfg
+scripts/repo-xml.sh "$version" > repository.xml
+sed -i "s/^## \[Unreleased\]$/## [Unreleased]\n\n## [$version] - $(date -u +%Y-%m-%d)/" CHANGELOG.md
+echo "$version"
