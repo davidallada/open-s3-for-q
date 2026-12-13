@@ -1,0 +1,43 @@
+# Dependabot — auto-PRs for security advisories and routine dependency bumps.
+#
+# Supply-chain hardening:
+#   1. No auto-merge: every PR is reviewed before merging.
+#   2. Weekly schedule with a 7-day cooldown gives advisory feeds time to flag
+#      compromised releases before routine bumps land.
+#   3. Minor and patch updates are grouped to keep review volume manageable.
+
+version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      go-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"

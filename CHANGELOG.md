@@ -1,0 +1,126 @@
+# Changelog
+
+All notable changes to this project are written here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, a minor version may change
+behavior.
+
+## [Unreleased]
+
+## [0.5.2] - 2026-12-13
+
+### Fixed
+
+- A backup that was written but whose folder could not be synced afterwards is now reported by
+  name, with the error. Before, it counted as failed, so a new full backup was asked for every
+  30 seconds and older backups were never deleted.
+- A bucket can no longer be registered on a space's own folder by giving the folder as `.`, `./`
+  or `a/..`. An empty folder was already refused.
+- The console shows sizes just under a unit boundary with the larger unit: 999,999 bytes is
+  "1.0 MB", not "1000 KB".
+- A Copy button clicked twice in quick succession goes back to "Copy" instead of staying on
+  "Copied".
+- The message after revoking a key without a label names it by the first 4 characters of its
+  access key, like every other key message, instead of the whole key.
+- The bucket panel no longer says every user of the space can write the bucket: a key may be
+  limited to read only.
+
+### Changed
+
+- The console looks up a space's folder only on the pages that show its usage (Overview and
+  Spaces).
+- A release is published only from a commit that is on `main` and passed CI there.
+- A new app icon.
+
+## [0.5.1]
+
+### Changed
+
+- Updated the embedded S3 server ([versitygw](https://github.com/versity/versitygw)) from `v1.11.0`
+  to `v1.12.1-0.20261211235622-061dc711f1d3`:
+  - CRC64NVME checksums now use the accelerated implementation, speeding up writes and copies.
+  - Response bodies sent over HTTPS now stream through a pooled 256 KiB buffer instead of 8 KiB
+    chunks, speeding up TLS reads without adding idle connection memory.
+- Built with Go 1.27.5 (standard library security fixes).
+
+### Security
+
+- Object keys that resolve through a symlink leading outside the bucket directory (or a symlink
+  loop) are now rejected with `AccessDenied` and omitted from listings.
+
+## [0.5.0]
+
+### Added
+
+- Access levels per key and bucket. A key has read and write, or read only, in every bucket of its
+  user's spaces; or a level in each bucket it names, and no access to the others; or no bucket at
+  all. Read only lists and reads objects; read and write also writes, overwrites and deletes them.
+  Every other bucket refuses the key, and ListBuckets shows it only its own. Choose it in Create
+  key, change it later from the key's row (Access), or set `access` in `POST /api/v1/keys` and
+  `PUT /api/v1/keys/{access_key}/access`. Every key made before keeps read and write in every
+  bucket of its user's spaces. A removed bucket, or a user taken off a space, is taken off the
+  keys, so a key left with none reaches none.
+- A key can be turned off without revoking it, and turned on again: Turn off and Turn on on the
+  key's row, or `PUT /api/v1/keys/{access_key}/off` with `{"off": true}` or `{"off": false}`. A key
+  turned off keeps its secret and its access; a client that uses it gets `InvalidAccessKeyId`, and
+  Last used still shows when one last tried.
+
+### Changed
+
+- The registry file keeps its keys in an object by access key, not a list. This version reads the
+  old file; 0.4.0 cannot read the new one and does not start, so a downgrade cannot give a limited
+  key full access. To go back to 0.4.0, restore a backup made before the upgrade
+  ([docs/backup-and-restore.md](docs/backup-and-restore.md)).
+- The API and the console answer `413` to a request body or form over 1 MiB, not `400`. The API
+  also refuses a body with anything after its JSON object, with `400`.
+- The log file's lines have a level (`INFO`, `WARN`, `ERROR`) and `key=value` fields, such as
+  `bucket=` and `err=`, in place of free text. Anything that reads the log by its text sees the new
+  form.
+
+### Security
+
+- S3 ACLs are turned off. Only the bucket policies made from the spaces and keys give access. Before,
+  an ACL set with the root key could give a key a bucket outside its user's spaces. PutBucketAcl now
+  answers `AccessControlListNotSupported`, and ACL headers on other requests are ignored.
+
+## [0.4.0]
+
+Initial baseline feature set.
+
+### Added
+
+- S3 server for a NAS with QuTS hero, packaged as an x86_64 QPKG. The S3 protocol is
+  [versitygw](https://github.com/versity/versitygw), embedded in one static Go binary.
+- Objects are plain files in NAS shares, with their metadata in `user.*` extended attributes, so
+  the same data is reachable over SMB and NFS.
+- Spaces and buckets: a space is a registered share with an access list of NAS users; a bucket is a
+  folder in a space. The console registers an existing folder or makes a new one.
+- NAS users as S3 identities: each access key belongs to a NAS user, reaches the buckets of the
+  spaces that list that user, and writes files owned by that user. A key whose user is gone is
+  refused.
+- `CreateBucket` for a bucket the key may already use answers `BucketAlreadyOwnedByYou`, so clients
+  that make sure their bucket exists at start work. Other bucket creation and deletion over S3 is
+  refused; buckets are managed in the console.
+- S3 over HTTPS on port 7070, with a self-signed certificate made at the first start and kept
+  across upgrades, or your own; and over plain HTTP on port 7074 for clients that connect by IP.
+  Both keep connections alive.
+- An object's ETag is its checksum (`"CRC64NVME-<base64>"` when the client sends none), not an
+  MD5, which makes writes about twice as fast. Clients must not compare an ETag with an MD5.
+- Every upload is synced to disk before the answer. After a crash, uploads that were being
+  completed are repaired before their bucket is served again.
+- Multipart uploads with no new part for a day are aborted (`-abort-uploads-after`; `0` turns it
+  off).
+- A bucket whose folder is away (a share not mounted yet, or locked) is not served, and is tried
+  again every 30 seconds; the others are still served. The console says why in plain words.
+- Admin console in the NAS desktop, for NAS administrators only: overview, users and keys, spaces,
+  buckets, activity, backup and about. A new key comes with ready-made settings for the AWS CLI,
+  rclone, mc and environment variables, and its secret can be shown again, recorded in Activity.
+- Password-encrypted backup of the app's state to a folder on a share: at start, after every
+  change, and every 24 hours, keeping the newest 1 to 365. A backup that could not be written (its
+  share not mounted yet) is tried again every 30 seconds. See
+  [docs/backup-and-restore.md](docs/backup-and-restore.md).
+- Prometheus metrics on port 7072 (`GET /metrics`): S3 requests, durations and bytes, aborted
+  uploads, and the time of the last backup. `/healthz` and `/readyz` on the console's listener.
+- CPU profiles of the running server for diagnosing a slow NAS (`-pprof-listen`, loopback only,
+  off in the package).
+- Uninstall keeps the state and never touches a share.

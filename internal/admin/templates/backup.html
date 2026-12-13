@@ -1,0 +1,77 @@
+{{define "backup"}}{{$b := .State.Backup}}
+{{- if $b}}
+{{template "pagehead" (dict "title" "Backup" "sub" "The app's state, with every S3 key, encrypted and written to a folder on a share every day and after every change. Copy that folder off the NAS." "pri" "Change backup" "href" (print .Path "/backup?set=1"))}}
+{{- $last := .LastBackup}}
+<div class="card">
+  <div class="cardh row"><h2 class="h2">Last backup</h2>{{if not $last}}<span class="badge">Not yet</span>{{else if $last.Err}}<span class="badge bad">Failed</span>{{else}}<span class="badge ok">Written</span>{{end}}</div>
+  <div class="pad gap">
+    {{- with $last}}{{if .Err}}
+    <p class="banner bad">The last backup failed: {{.Err}}</p>
+    {{- end}}{{end}}
+    <dl class="kv">
+      {{- with $last}}
+      <dt>When</dt><dd>{{.Time.Local.Format "2006-01-02 15:04:05 MST"}}</dd>
+      {{- with .File}}<dt>File</dt><dd class="mono">{{.}}</dd>{{end}}
+      {{- end}}
+      <dt>Folder</dt><dd class="mono">{{$b.Folder}}</dd>
+      <dt>Kept</dt><dd>The newest {{count $b.Keep "backup" "backups"}}</dd>
+    </dl>
+  </div>
+</div>
+{{- else}}
+{{template "pagehead" (dict "title" "Backup" "sub" "The app's state, with every S3 key, encrypted and written to a folder on a share every day and after every change. Copy that folder off the NAS." "pri" "Set up backup" "href" (print .Path "/backup?set=1"))}}
+{{template "empty" (dict "title" "Backup is off" "sub" "Without a backup, a lost state means every S3 key has to be made and handed out again." "pri" "Set up backup" "href" (print .Path "/backup?set=1"))}}
+{{- end}}
+<div class="card pad gap">
+  <dl class="kv"><dt>State folder</dt><dd class="mono">{{.StateDir}}</dd></dl>
+  <p class="sub">A backup holds this folder, and is restored into it.</p>
+</div>
+
+{{- if .Q.Has "set"}}{{template "backupform" .}}{{end}}
+{{- if and $b (.Q.Has "off")}}
+{{template "confirm" (dict "v" $ "action" "/backup/off" "field" "off" "value" "1" "edit" ($.Q.Get "set") "panel" "set" "title" "Turn off the backup?" "body" "No more backups are written, and the setting is cleared with its password. You can set the backup up again later." "note" (printf "The backups already written stay in %s." $b.Folder) "keep" "Keep backup" "del" "Turn off backup")}}
+{{- end}}
+{{end}}
+
+{{define "backupform"}}{{$on := .State.Backup}}
+{{- $title := "Set up backup"}}{{$pri := "Set up backup"}}{{if $on}}{{$title = "Change backup"}}{{$pri = "Save backup"}}{{end}}
+{{- /* No field shows the password, not even after a refused form. */}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<form method="post" action="{{.Path}}/backup">
+  <input type="hidden" name="set" value="1">
+  {{template "panelhead" (dict "close" .Here "title" $title "sub" "The state is encrypted with your password and written to the folder now, then every day and after every change.")}}
+  <div class="dlg-b">
+    {{- if not (or .ErrField (.Q.Has "off"))}}{{template "ferr" .}}{{end}}
+    <div class="fgroup">
+      <label class="flabel" for="password">Password{{if $on}} <span class="fopt">(optional)</span>{{end}}</label>
+      <input class="field wide" id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-hint" autofocus>
+      <span class="fhint" id="password-hint">{{if $on}}Left empty, the password stays as it is. {{end}}At least 12 characters. Without this password no backup can be opened. Keep it in your password manager, not on the NAS.</span>
+      {{- if eq .ErrField "password"}}{{template "ferr" .}}{{end}}
+    </div>
+    <div class="fgroup">
+      <label class="flabel" for="confirm">Password again{{if $on}} <span class="fopt">(optional)</span>{{end}}</label>
+      <input class="field wide" id="confirm" name="confirm" type="password" autocomplete="new-password">
+      {{- if eq .ErrField "confirm"}}{{template "ferr" .}}{{end}}
+    </div>
+    <div class="fgroup">
+      <label class="flabel" for="folder">Folder</label>
+      <select class="field wide" id="folder" name="folder" aria-describedby="folder-hint">
+        {{- range .Folders}}<option value="{{.}}"{{if eq . ($.Q.Get "folder")}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      <span class="fhint" id="folder-hint">A share, or a folder at its top. A share's name alone is the whole share. Folders of buckets are not listed: the backups would be served over S3 there.</span>
+      {{- if eq .ErrField "folder"}}{{template "ferr" .}}{{end}}
+    </div>
+    <div class="fgroup">
+      <label class="flabel" for="keep">Backups to keep</label>
+      <input class="field" id="keep" name="keep" value="{{.Q.Get "keep"}}" inputmode="numeric" autocomplete="off" aria-describedby="keep-hint">
+      <span class="fhint" id="keep-hint">1 to 365. The newest are kept, and older ones are deleted from the folder. At least one a day, so 30 is about a month.</span>
+      {{- if eq .ErrField "keep"}}{{template "ferr" .}}{{end}}
+    </div>
+    {{- if $on}}
+    <div class="dangerzone"><span class="sub">Turning the backup off stops new backups. Those already written stay in the folder.</span><a class="btn danger" href="{{.Path}}/backup?set=1&amp;off=1&amp;still=1">Turn off backup</a></div>
+    {{- end}}
+  </div>
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" $pri)}}
+</form>
+</div></div>
+{{end}}

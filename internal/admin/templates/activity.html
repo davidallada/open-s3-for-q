@@ -1,0 +1,18 @@
+{{define "activity"}}
+{{template "pagehead" (dict "title" "Activity" "sub" "Changes made here and through the API, and buckets that stop or start being served. Newest first." "search" (and .Activity "activity"))}}
+{{- if .Activity}}
+<div class="tblwrap">
+<table class="tbl" id="activity-table" data-pages>
+  <thead><tr><th>When</th><th class="grow">What</th></tr></thead>
+  <tbody>
+  {{- range .Activity}}
+    <tr data-row><td class="sub">{{.Time.Local.Format "2006-01-02 15:04:05 MST"}}</td><td class="wrap">{{.Text}}</td></tr>
+  {{- end}}
+  </tbody>
+</table>
+{{template "pager"}}
+</div>
+{{- else}}
+{{template "empty" (dict "title" "Nothing has happened yet" "sub" "Changes made here, and buckets that stop or start being served, are listed on this page.")}}
+{{- end}}
+{{end}}

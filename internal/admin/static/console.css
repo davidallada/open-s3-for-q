@@ -1,0 +1,228 @@
+/* The admin console. Dark by default; the light theme follows the system's choice. */
+/* IBM Plex, Latin-1 only, from the IBM/plex releases (fonts/LICENSE.txt). Other characters use the system's font. */
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url("fonts/IBMPlexSans-Regular-Latin1.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-display:swap;src:url("fonts/IBMPlexSans-Medium-Latin1.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url("fonts/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url("fonts/IBMPlexMono-Regular-Latin1.woff2") format("woff2")}
+:root{color-scheme:dark;--bg:#1B1E24;--side:#171A1F;--panel:#232730;--inset:#1E2129;--rule:#343A46;--rule2:#2A2F39;--rule3:#4A5160;--tx:#E9ECF2;--mut:#A8B0BE;--acc:#7AA7FF;--ok:#5BC58B;--ok-bg:#1C3A2B;--warn:#E8B04A;--warn-bg:#3D2F12;--bad:#F0786A;--bad-bg:#44211D;--mute-bg:#2F3440;--mute-tx:#B7BECB;--code-bg:#14161B;--code-tx:#DDE2EA;--pri-bg:#E9ECF2;--pri-tx:#1B1E24;--hover:#2A2F39;--sel:#25324D;--scrim:rgba(8,10,14,.66);--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#F3F5F8;--side:#E9ECF1;--panel:#FFFFFF;--inset:#EEF1F5;--rule:#D5DAE2;--rule2:#E4E8EE;--rule3:#B9C0CC;--tx:#1B1E24;--mut:#525B6A;--acc:#2F5FD0;--ok:#1D7A4C;--ok-bg:#DDF2E6;--warn:#8A5A00;--warn-bg:#FBEBCB;--bad:#B3362B;--bad-bg:#FADFDB;--mute-bg:#E6E9EE;--mute-tx:#4A5261;--code-bg:#1B1E24;--code-tx:#E9ECF2;--pri-bg:#1B1E24;--pri-tx:#FFFFFF;--hover:#E4E8EE;--sel:#E3ECFF;--scrim:rgba(27,30,36,.4)}}
+:root{--fs-1:12px;--fs-2:13px;--fs-3:14px;--fs-4:16px;--fs-5:20px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--r-sm:3px;--r-md:4px;--r-lg:6px;--r-xl:8px;--shadow-md:0 12px 30px rgba(0,0,0,.35);--shadow-lg:0 24px 60px rgba(0,0,0,.35)}
+
+body{margin:0;background:var(--bg);color:var(--tx);font:400 var(--fs-3)/1.45 var(--sans)}
+a{color:var(--acc)}a:hover{color:var(--tx)}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+fieldset{margin:0;padding:0;border:0;min-width:0}
+legend{padding:0}
+h1,h2,h3{margin:0}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.opt:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.js .nojs{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Page frame */
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+.side{flex:1 1 220px;max-width:100%;box-sizing:border-box;padding:var(--sp-5) 14px;background:var(--side);border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:var(--sp-1)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 var(--sp-2) 14px}
+.brand svg{fill:none;stroke:var(--tx);stroke-width:2}.brand .fill{fill:var(--tx);stroke:none}
+.brandname{font:600 var(--fs-4) var(--sans)}
+.status{display:flex;align-items:center;gap:var(--sp-2);margin:0 4px 12px;padding:10px var(--sp-3);background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-md);font-weight:500}
+.dot{width:8px;height:8px;border-radius:4px;flex:none;background:var(--ok)}
+.dot.warn{background:var(--warn)}
+/* Beside the content the nav stays in view while the page scrolls; wrapped above it (narrow) it scrolls away. */
+@media (min-width:800px){.side{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto}}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:var(--sp-6) 28px 40px}
+.col{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:var(--sp-5)}
+.nav{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 var(--sp-3);border-radius:var(--r-md);color:var(--mut);font-weight:500;text-decoration:none}
+.nav svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav:hover{background:var(--hover);color:var(--tx)}
+.nav.on{background:var(--hover);color:var(--tx);font-weight:600}
+
+/* Layout helpers */
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.grow{flex:1 1 0;min-width:0}
+.push{margin-left:auto}
+.gap{display:flex;flex-direction:column;gap:var(--sp-3)}
+.pad{padding:var(--sp-4)}
+.strong{font-weight:600}
+.bad{color:var(--bad)}.warn{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+/* Wide enough for an endpoint address on one line. */
+.grid.about{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+
+/* Type */
+.h1{font:600 var(--fs-5) var(--sans)}
+.h2{font:600 var(--fs-4) var(--sans)}
+.sub{color:var(--mut);max-width:78ch}
+.head .sub{margin-top:4px;text-wrap:pretty}
+.lbl{color:var(--mut);font-size:var(--fs-2)}
+.mono{font-family:var(--mono);font-size:var(--fs-2);overflow-wrap:anywhere}
+.code{padding:7px 10px;background:var(--inset);border:1px solid var(--rule2);border-radius:var(--r-md);overflow-wrap:anywhere}
+.pre{margin:0;padding:var(--sp-3);background:var(--code-bg);color:var(--code-tx);border:1px solid var(--rule);border-radius:var(--r-md);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:32px;padding:0 var(--sp-3);border:1px solid var(--rule3);border-radius:var(--r-md);background:transparent;color:var(--tx);font:500 var(--fs-3) var(--sans);cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--hover);color:var(--tx)}
+.btn.pri{background:var(--pri-bg);border-color:var(--pri-bg);color:var(--pri-tx);font-weight:600}
+.btn.pri:hover{opacity:.9}
+.btn.quiet{border-color:transparent;padding:0 var(--sp-2)}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.danger:hover{background:var(--bad-bg)}
+.btn.del{background:var(--bad);border-color:var(--bad);color:var(--bg);font-weight:600}
+.btn.sm{min-height:28px;font-size:var(--fs-1)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{min-height:28px;padding:0 var(--sp-3);border:1px solid var(--rule3);border-radius:14px;background:transparent;color:var(--tx);font:500 var(--fs-1) var(--sans);cursor:pointer}
+.pill.on{background:var(--tx);border-color:var(--tx);color:var(--bg)}
+.iconbtn{width:28px;height:28px;border-radius:var(--r-md);color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.iconbtn:hover{background:var(--hover);color:var(--tx)}
+.iconbtn svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.field{min-height:32px;box-sizing:border-box;padding:0 10px;border:1px solid var(--rule3);border-radius:var(--r-md);font:400 var(--fs-3) var(--sans);color:var(--tx);background:var(--inset)}
+.field.err{border-color:var(--bad)}
+.field.wide{width:100%}
+.flabel{font:600 var(--fs-3) var(--sans);color:var(--tx)}
+.fopt{font-weight:400;color:var(--mut)}
+.fhint{font-size:var(--fs-2);line-height:1.4;color:var(--mut)}
+.ferr{font-size:var(--fs-1);line-height:1.4;color:var(--bad);font-weight:500}
+.fgroup{display:flex;flex-direction:column;gap:6px}
+
+/* Choices: a radio button or check box drawn as the mock-up's box */
+.opt{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;box-sizing:border-box;padding:6px var(--sp-3);border:1px solid var(--rule);border-radius:var(--r-md);cursor:pointer}
+.opt:hover{background:var(--hover)}
+.opt input{appearance:none;margin:0;width:16px;height:16px;box-sizing:border-box;border:1.5px solid var(--mut);border-radius:var(--r-sm);flex:none}
+.opt input[type=radio]{border-radius:8px}
+.opt input:focus-visible{outline:none}
+.opt:has(input:checked){border-color:var(--acc);background:var(--sel)}
+.opt input:checked{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 3px var(--sel)}
+.opt.dis{opacity:.55;cursor:not-allowed}
+/* A single check box under a form, without the box around it. */
+.opt.plain{width:auto;align-self:flex-start;min-height:0;padding:2px var(--sp-1);border:0}
+.opt.plain:hover,.opt.plain:has(input:checked){background:none}
+.opt .name{font-weight:600;min-width:130px}
+/* Share names are long; one width keeps the notes beside them in a column. */
+.fill.shares .opt .name{flex:0 0 190px;overflow-wrap:anywhere}
+.fill.shares .opt .sub{overflow-wrap:anywhere}
+.list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;padding-right:var(--sp-1);min-height:0}
+/* A row keeps the height of its text; the list scrolls instead of squeezing rows. */
+.list>.opt{flex:none}
+.list.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+.list.short{max-height:150px}
+
+/* Cards, banners, steps */
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg)}
+.cardh{padding:14px var(--sp-4);border-bottom:1px solid var(--rule)}
+.attn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--rule2)}
+.attn:last-child{border-bottom:0}
+.attn .text{flex:1 1 320px}
+.banner{display:flex;align-items:center;gap:10px;padding:10px var(--sp-3);border-radius:var(--r-md)}
+.banner.warn{background:var(--warn-bg);color:var(--warn)}
+.banner.bad{background:var(--bad-bg);color:var(--bad)}
+.banner.note{background:var(--inset);border:1px solid var(--rule);color:var(--tx)}
+.banner svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dlg-h .banner{margin-top:12px}
+.step{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--rule2)}
+.step .text{flex:1 1 280px}
+.stepn{width:26px;height:26px;border-radius:13px;border:1px solid var(--rule3);display:flex;align-items:center;justify-content:center;font:600 var(--fs-2) var(--sans);flex:none}
+.cardh:last-child{border-bottom:0}
+/* Overview: two columns of cards when the main area has room for them */
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:var(--sp-5);align-items:start}
+.split>div{display:flex;flex-direction:column;gap:var(--sp-5);min-width:0}
+/* How full a filesystem is. A meter, as the policy forbids the inline style a width would need. */
+meter{appearance:none;flex:1 1 100%;height:8px;border:0;border-radius:var(--r-md);background:var(--rule)}
+meter::-webkit-meter-bar{height:8px;border:0;border-radius:var(--r-md);background:var(--rule)}
+meter::-webkit-meter-optimum-value{border-radius:var(--r-md);background:var(--acc)}
+meter::-moz-meter-bar{border-radius:var(--r-md);background:var(--acc)}
+.facts{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-5);font-size:var(--fs-2);color:var(--mut)}
+.facts strong{font-weight:600;color:var(--tx)}
+.kv{display:grid;grid-template-columns:90px minmax(0,1fr);gap:var(--sp-2) var(--sp-3);align-items:center;margin:0}
+.kv dt{color:var(--mut);font-size:var(--fs-2)}
+.kv dd{margin:0;min-width:0}
+.about dl{display:flex;flex-direction:column;gap:10px;margin:0}
+.about dl div{display:flex;justify-content:space-between;gap:var(--sp-3)}
+.about dt{color:var(--mut);font-size:var(--fs-2)}
+.about dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.empty{padding:36px var(--sp-5);display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);text-align:center}
+.empty .sub{max-width:420px}
+
+/* Tables */
+.tblwrap{overflow-x:auto;border-top:1px solid var(--rule3);border-bottom:1px solid var(--rule)}
+/* A column is as wide as its content. The one marked grow takes the spare room and wraps when
+   there is none; when even that is not enough, the wrapper scrolls sideways. */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{width:1%}
+.tbl th.grow{width:auto;min-width:140px}
+.tbl th,.tbl td{box-sizing:border-box}
+.tbl th{text-align:left;font-weight:500;font-size:var(--fs-2);color:var(--mut);padding:7px var(--sp-3);border-bottom:1px solid var(--rule);white-space:nowrap}
+.tbl td{padding:6px var(--sp-3);height:36px;border-bottom:1px solid var(--rule2);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl tbody:last-child tr:last-child td{border-bottom:0}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl td.act{text-align:right;overflow:visible}
+.tbl td.act>*+*{margin-left:6px}
+.tbl td.wrap{white-space:normal;overflow-wrap:anywhere}
+/* In a narrow window Spaces' headers take two lines and its wrapping columns get narrower, so it needs no sideways scroll. */
+@media (max-width:1000px){.tbl.spaces th.num{white-space:normal}.tbl.spaces th.grow{min-width:110px}}
+.tbl td .lbl{margin-top:2px}
+.tbl .name{font-weight:600}
+.tbl form{display:inline}
+.foot{display:flex;align-items:center;gap:var(--sp-2);padding:6px var(--sp-3);border-top:1px solid var(--rule);font-size:var(--fs-2);color:var(--mut)}
+.badge{display:inline-block;padding:1px var(--sp-2);border-radius:var(--r-sm);font-size:var(--fs-1);font-weight:500;white-space:nowrap;background:var(--mute-bg);color:var(--mute-tx)}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}
+.nfs{margin-top:4px}
+
+/* Panels and dialogs */
+.scrim{position:fixed;inset:0;z-index:5;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:64px var(--sp-4);box-sizing:border-box;overflow:auto}
+.scrim.panel{justify-content:flex-end;align-items:stretch;padding:0;overflow:hidden}
+.dlg{width:100%;background:var(--panel);border:1px solid var(--rule3);border-radius:var(--r-xl);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
+.dlg.narrow{max-width:480px}
+.dlg>form{display:flex;flex-direction:column;min-height:0;flex:1}
+.panel .dlg{max-width:520px;height:100%;border-radius:0;border-width:0 0 0 1px}
+.dlg-h{padding:18px var(--sp-5) 0}
+.dlg-h .sub{margin-top:4px}
+.panel .dlg-h{display:flex;align-items:flex-start;gap:6px}
+.dlg-b{padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:14px}
+.panel .dlg-b{flex:1;overflow-y:auto;min-height:0}
+.dlg-f{padding:var(--sp-3) var(--sp-5);border-top:1px solid var(--rule);display:flex;justify-content:flex-end;gap:var(--sp-2)}
+.dlg-h .iconbtn{margin:-3px 0 0 -8px}
+.fill{display:flex;flex-direction:column;min-height:0}
+/* Down to a window 620 px high the lists share the panel's height, and the panel does not scroll. */
+.fill.shares{flex:2 1 0;min-height:140px}
+.fill.users{flex:1 1 0;min-height:100px}
+.fill .row{margin-bottom:6px;flex-wrap:nowrap}
+.fill .list{flex:1;gap:var(--sp-1)}
+.fill .list>.opt{min-height:32px;padding:var(--sp-1) var(--sp-3)}
+.dangerzone{margin-top:10px;padding-top:14px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.dangerzone .sub{flex:1 1 220px}
+.panel{animation:scrimin .18s ease-out}
+.panel .dlg{animation:panelin .2s ease-out}
+/* The panel was already open before this page load (a chooser, a refused form or a confirm's Keep reloaded it). */
+.panel.still,.panel.still .dlg{animation:none}
+.panel.out{animation:scrimout .2s ease-in forwards}
+.panel.out .dlg{animation:panelout .2s ease-in forwards}
+@keyframes panelin{from{transform:translateX(100%)}to{transform:none}}
+@keyframes panelout{from{transform:none}to{transform:translateX(100%)}}
+@keyframes scrimin{from{background:transparent}to{background:var(--scrim)}}
+@keyframes scrimout{from{background:var(--scrim)}to{background:transparent}}
+@media (prefers-reduced-motion: reduce){.panel,.panel .dlg,.panel.out,.panel.out .dlg{animation-duration:.01s}}
+/* Going to another page cross-fades instead of flashing, where the browser can. */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.12s}
+@media (prefers-reduced-motion: reduce){@view-transition{navigation:none}}
+
+/* The users of a space: ticked boxes are its members */
+.mlist{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:var(--r-md);overflow-y:auto;max-height:30vh}
+.mlist.cands{max-height:38vh}
+.mrow{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:0 6px 0 10px;border-bottom:1px solid var(--rule2)}
+.mrow:last-child{border-bottom:0}
+.mrow label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer}
+.mrow label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.js .mrow input{position:absolute;opacity:0;pointer-events:none}
+.mrow.gone label span{text-decoration:line-through;color:var(--mut)}
+#members .mrow label span{font-weight:600}
+#members .mrow.gone label span{font-weight:400}
+
+/* The message after a change */
+.toast{position:fixed;left:24px;bottom:24px;z-index:6;display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) 10px var(--sp-2) var(--sp-4);background:var(--tx);color:var(--bg);border-radius:var(--r-lg);font-weight:500;box-shadow:var(--shadow-md);max-width:calc(100% - 48px)}
+.toast .btn{color:var(--bg);border-color:var(--mut)}
+.toast .btn:hover{background:transparent;opacity:.8}

@@ -1,0 +1,221 @@
+package gateway
+
+import (
+	"github.com/versity/versitygw/auth"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/davidallada/open-s3-for-q/internal/registry"
+)
+
+func TestApplyLinksTheRegisteredBuckets(t *testing.T) {
+	stateDir, share := t.TempDir(), t.TempDir()
+	linkDir := filepath.Join(stateDir, "buckets")
+	for _, dir := range []string{"kept", "old/place", "new/place", "removed"} {
+		if err := os.MkdirAll(filepath.Join(share, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// What an earlier run left: a link nobody repaired behind, and a backend directory.
+	if err := os.MkdirAll(filepath.Join(linkDir, ".vgwlocks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(share, filepath.Join(linkDir, "stale")); err != nil {
+		t.Fatal(err)
+	}
+	state := registry.State{
+		Spaces: []registry.Space{{Name: "ssd", Path: share}},
+		Buckets: []registry.Bucket{
+			{Name: "kept", Space: "ssd", Dir: "kept"}, {Name: "moved", Space: "ssd", Dir: "old/place"},
+			{Name: "removed", Space: "ssd", Dir: "removed"},
+		},
+	}
+	links := func() map[string]string {
+		t.Helper()
+		got := map[string]string{}
+		entries, err := os.ReadDir(linkDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if target, err := os.Readlink(filepath.Join(linkDir, e.Name())); err == nil {
+				got[e.Name()] = target
+			}
+		}
+		return got
+	}
+
+	g, err := Open(stateDir, "admin", nil, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := links(); len(got) != 0 {
+		t.Fatalf("links before the first Apply: %v, want none", got)
+	}
+	if err := g.Apply(t.Context(), func() registry.State { return state }); err != nil {
+		t.Fatal(err)
+	}
+
+	state.Buckets = []registry.Bucket{
+		{Name: "kept", Space: "ssd", Dir: "kept"}, {Name: "moved", Space: "ssd", Dir: "new/place"},
+		{Name: "orphan", Space: "no-such-space", Dir: "x"}, {Name: "away", Space: "ssd", Dir: "not-there"},
+	}
+	if err := g.Apply(t.Context(), func() registry.State { return state }); err == nil {
+		t.Error("Apply returned nil, want an error naming the buckets it closed")
+	}
+	if err := g.Apply(t.Context(), func() registry.State { return state }); err != nil {
+		t.Errorf("second Apply = %v, want nil: it closed no bucket", err)
+	}
+	got := links()
+	want := map[string]string{"kept": filepath.Join(share, "kept"), "moved": filepath.Join(share, "new/place")}
+	if len(got) != len(want) || got["kept"] != want["kept"] || got["moved"] != want["moved"] {
+		t.Errorf("links = %v, want %v", got, want)
+	}
+	if err := g.Closed(); err == nil || !strings.Contains(err.Error(), "bucket orphan is not served") || !strings.Contains(err.Error(), "bucket away is not served") {
+		t.Errorf("Closed() = %v, want orphan and away", err)
+	}
+	closed := g.ClosedBuckets()
+	if len(closed) != 2 || !strings.Contains(closed["away"], filepath.Join(share, "not-there")+" is missing") {
+		t.Errorf("ClosedBuckets() = %v, want orphan and away, each with its reason", closed)
+	}
+	for name, reason := range closed {
+		if strings.Contains(reason, "<?xml") {
+			t.Errorf("the reason for %s is XML: %s", name, reason)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(linkDir, ".vgwlocks")); err != nil {
+		t.Error("a directory that is not a bucket link was removed")
+	}
+}
+
+// The owner reads why a bucket is not served. When the folder of a served
+// bucket goes away, that is its path and that it is missing, never the
+// gateway's XML.
+func TestApplySaysTheFolderOfAServedBucketIsMissing(t *testing.T) {
+	share := t.TempDir()
+	folder := filepath.Join(share, "b")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := func() registry.State {
+		return registry.State{
+			Spaces:  []registry.Space{{Name: "ssd", Path: share}},
+			Buckets: []registry.Bucket{{Name: "b", Space: "ssd", Dir: "b"}},
+		}
+	}
+	g, err := Open(t.TempDir(), "admin", nil, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Apply(t.Context(), state); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(folder); err != nil {
+		t.Fatal(err)
+	}
+
+	err = g.Apply(t.Context(), state)
+	reason := g.ClosedBuckets()["b"]
+	if !strings.Contains(reason, folder+" is missing") || strings.Contains(reason, "<") || strings.Contains(reason, "APIError") {
+		t.Errorf("reason = %q, want the folder %s and that it is missing, in plain words", reason, folder)
+	}
+	if want := "bucket b is not served: " + reason; err == nil || err.Error() != want {
+		t.Errorf("Apply = %v, want %q", err, want)
+	}
+}
+
+// A bucket that cannot be stopped is reported, and every other bucket still
+// gets its access from the registry.
+func TestApplyUpdatesTheOtherBucketsWhenOneCannotBeStopped(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root removes links from a read-only directory")
+	}
+	stateDir, share := t.TempDir(), t.TempDir()
+	for _, dir := range []string{"gone", "kept"} {
+		if err := os.Mkdir(filepath.Join(share, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := registry.State{
+		Spaces:  []registry.Space{{Name: "ssd", Path: share, Users: []string{"alice"}}},
+		Buckets: []registry.Bucket{{Name: "gone", Space: "ssd", Dir: "gone"}, {Name: "kept", Space: "ssd", Dir: "kept"}},
+	}
+	current := func() registry.State { return state }
+	g, err := Open(stateDir, "admin", nil, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Apply(t.Context(), current); err != nil {
+		t.Fatal(err)
+	}
+	// A link that cannot be removed: its directory is read-only.
+	linkDir := filepath.Join(stateDir, "buckets")
+	if err := os.Chmod(linkDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(linkDir, 0o700) })
+
+	state.Buckets = state.Buckets[1:]
+	state.Keys = []registry.Key{{AccessKey: "alice-key", User: "alice", Access: registry.FullAccess}}
+	if err := g.Apply(t.Context(), current); err == nil || !strings.Contains(err.Error(), "bucket gone could not be stopped") {
+		t.Errorf("Apply = %v, want an error naming the bucket that could not be stopped", err)
+	}
+	if err := g.Closed(); err == nil || !strings.Contains(err.Error(), "bucket gone could not be stopped") {
+		t.Errorf("Closed() = %v, want it to name the bucket that could not be stopped, so it is tried again", err)
+	}
+	policy, err := g.be.GetBucketPolicy(t.Context(), "kept")
+	if err != nil || !strings.Contains(string(policy), "alice-key") {
+		t.Errorf("policy of kept = %s, %v; want it to name alice-key", policy, err)
+	}
+}
+
+// Any other error of the gateway reaches the owner as its description, not XML.
+func TestApplySaysWhyTheOwnerCannotBeSetInPlainWords(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes xattrs on a read-only folder")
+	}
+	share := t.TempDir()
+	// A folder the process cannot write: versitygw answers AccessDenied to the owner's xattr.
+	if err := os.Mkdir(filepath.Join(share, "b"), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	g, err := Open(t.TempDir(), "admin", nil, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Apply(t.Context(), func() registry.State {
+		return registry.State{
+			Spaces:  []registry.Space{{Name: "ssd", Path: share}},
+			Buckets: []registry.Bucket{{Name: "b", Space: "ssd", Dir: "b"}},
+		}
+	})
+	if reason, want := g.ClosedBuckets()["b"], "cannot set its owner: Access Denied"; reason != want {
+		t.Errorf("reason = %q, want %q", reason, want)
+	}
+}
+
+// allKnown resolves every access key, as our IAM service does for keys it has.
+type allKnown struct{ auth.IAMService }
+
+func (allKnown) ResolveAccounts([]string) ([]string, error) { return nil, nil }
+
+// versitygw validates a policy only when a client sends one; ours are written directly, so a
+// test holds them to the same rules.
+func TestGeneratedPoliciesAreValid(t *testing.T) {
+	for name, p := range map[string][]byte{
+		"readers only":        policy("bucket-a", []string{"r"}, nil),
+		"readers and writers": policy("bucket-a", []string{"r", "w"}, []string{"w"}),
+	} {
+		if err := auth.ValidatePolicyDocument(p, "bucket-a", allKnown{}); err != nil {
+			t.Errorf("%s: %v\n%s", name, err, p)
+		}
+	}
+}
+
+func TestNoKeyRemovesThePolicy(t *testing.T) {
+	if p := policy("bucket-a", nil, nil); p != nil {
+		t.Errorf("policy with no keys = %s, want none", p)
+	}
+}

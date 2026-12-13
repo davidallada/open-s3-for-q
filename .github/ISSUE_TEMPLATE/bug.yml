@@ -1,0 +1,62 @@
+name: Bug report
+description: Something behaves differently than documented or expected.
+labels: ["bug", "needs-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not use this form for security problems** — see
+        [SECURITY.md](https://github.com/davidallada/open-s3-for-q/blob/main/SECURITY.md)
+        for the confidential reporting channel.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you observed, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest sequence that shows the problem.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Open S3 for Q version
+      description: Shown on the console's About page (or commit SHA).
+    validations:
+      required: true
+
+  - type: input
+    id: firmware
+    attributes:
+      label: QuTS hero firmware version
+      placeholder: "h6.0.2"
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: S3 client and SDK version
+      placeholder: "AWS CLI v2, rclone 1.68, boto3 1.35, etc."
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Log lines or client error output. Redact access keys, secrets, and passwords.
+      render: text
+    validations:
+      required: false

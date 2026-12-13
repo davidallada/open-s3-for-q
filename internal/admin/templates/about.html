@@ -1,0 +1,24 @@
+{{define "about"}}
+{{template "pagehead" (dict "title" "About" "sub" "This install, where it keeps its state, and the addresses S3 clients connect to.")}}
+<div class="grid about">
+  <div class="card pad gap">
+    <h2 class="h2">This install</h2>
+    <dl>
+      <div><dt>Open S3 for Q version</dt><dd>{{.Version}}</dd></div>
+      <div><dt>S3 layer</dt><dd>versitygw {{.S3Version}}</dd></div>
+      <div><dt>State kept in</dt><dd class="mono">{{.StateDir}}</dd></div>
+      <div><dt>License</dt><dd>Apache-2.0</dd></div>
+      <div><dt>Third-party notices</dt><dd>In the app's install folder, <span class="mono">THIRD_PARTY_NOTICES</span></dd></div>
+    </dl>
+    <p class="sub">The state holds spaces, buckets and keys. It stays when the app is removed, so a reinstall keeps every key.</p>
+  </div>
+  <div class="card pad gap">
+    <h2 class="h2">Endpoint</h2>
+    {{- template "endpoints" .}}
+    <div><div class="lbl">Region to give clients</div><div class="mono">{{.Region}}</div></div>
+    {{- if .Endpoint}}
+    <div><div class="lbl">Addressing</div><div>Path style: <span class="mono">{{or .HTTPEndpoint .Endpoint}}/bucket/key</span></div></div>
+    {{- end}}
+  </div>
+</div>
+{{end}}

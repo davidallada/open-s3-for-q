@@ -1,0 +1,181 @@
+package admin
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/davidallada/open-s3-for-q/internal/activity"
+	"github.com/davidallada/open-s3-for-q/internal/platform"
+	"github.com/davidallada/open-s3-for-q/internal/registry"
+)
+
+// adminSID is an administrator's session on the fake NAS of testServer.
+const adminSID = "admin-session"
+
+// testServer is the API and console over the registry in a new state directory, on a fake NAS
+// where alice is a user. apply is called after each change, as the gateway's would be.
+func testServer(t *testing.T, apply func() error) (http.Handler, *registry.Registry, *activity.Log) {
+	t.Helper()
+	nas := &platform.Fake{AdminSessions: []string{adminSID}}
+	nas.SetUser(platform.User{Name: "alice"})
+	return testServerOn(t, nas, t.TempDir(), apply)
+}
+
+// testServerOn is testServer on the given NAS, over the registry in stateDir if it has one.
+func testServerOn(t *testing.T, nas platform.Platform, stateDir string, apply func() error) (http.Handler, *registry.Registry, *activity.Log) {
+	t.Helper()
+	reg, err := registry.Open(filepath.Join(stateDir, "registry.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	history, err := activity.Open(filepath.Join(stateDir, "activity.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(reg, nas, stateDir, apply, func() {}, func() *BackupResult { return nil },
+		func() map[string]string { return nil }, func() map[string]time.Time { return nil }, history, S3{Scheme: "http", Port: "7070"})
+	return h, reg, history
+}
+
+// call sends a request with the administrator's session; a body is a form when contentType says so.
+func call(t *testing.T, h http.Handler, method, path, contentType string, body io.Reader) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, Path+path, body)
+	req.AddCookie(&http.Cookie{Name: "NAS_SID", Value: adminSID})
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+const form = "application/x-www-form-urlencoded"
+
+// failingSessions is a NAS whose login program fails, as it does with an error on its stderr.
+type failingSessions struct{ *platform.Fake }
+
+func (failingSessions) AdminSession(context.Context, string) (bool, error) {
+	return false, errors.New("login.cgi could not check the session: stderr-detail")
+}
+
+// A failed session check is logged, and the client, not logged in yet, gets no part of it.
+func TestFailedSessionCheckIsNotShown(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	h := New(nil, failingSessions{&platform.Fake{}}, t.TempDir(), nil, nil, nil, nil, nil, nil, S3{})
+	for _, path := range []string{"/api/v1/state", "/"} {
+		logged.Reset()
+		req := httptest.NewRequest(http.MethodGet, Path+path, nil)
+		req.AddCookie(&http.Cookie{Name: "NAS_SID", Value: "sid"})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "stderr-detail") {
+			t.Errorf("GET %s = %d with the login program's error in the body; want 500 without it:\n%s", path, rec.Code, rec.Body)
+		}
+		if !strings.Contains(logged.String(), "stderr-detail") {
+			t.Errorf("GET %s did not log the login program's error; log: %q", path, logged.String())
+		}
+	}
+}
+
+// A key saved while apply fails comes back with its secret and the failure: the API shows a
+// secret only here, so without it the saved key would be a credential nobody holds.
+func TestAPIKeySavedButNotAppliedKeepsItsSecret(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return errors.New("bucket x: read-only") })
+	rec := call(t, h, "POST", "/api/v1/keys", "application/json", strings.NewReader(`{"user":"alice"}`))
+	var got struct {
+		SecretKey string `json:"secret_key"`
+		Warning   string `json:"warning"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if keys := reg.State().Keys; rec.Code != http.StatusOK || len(keys) != 1 || got.SecretKey != keys[0].SecretKey || !strings.Contains(got.Warning, "bucket x: read-only") {
+		t.Errorf("POST /api/v1/keys while apply fails = %d %s with %d keys saved; want 200 with the saved key's secret and the apply failure", rec.Code, rec.Body, len(keys))
+	}
+}
+
+// Two changes sent together onto one folder, a bucket and another bucket or the backup: exactly one
+// is saved. Each waits for the change before it, and is checked against what that change saved.
+func TestOverlappingFoldersSentTogetherOneIsSaved(t *testing.T) {
+	for name, second := range map[string]struct{ path, contentType, body string }{
+		"bucket": {"/api/v1/buckets", "application/json", `{"name":"second","space":"here","dir":"f"}`},
+		"backup": {"/backup", form, url.Values{"folder": {"Share/f"}, "password": {"a long password"}, "confirm": {"a long password"}, "keep": {"30"}}.Encode()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			share := t.TempDir()
+			if err := os.Mkdir(filepath.Join(share, "f"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			held, release := make(chan struct{}), make(chan struct{})
+			applied := 0
+			apply := func() error { // called with the change lock held
+				if applied++; applied == 1 {
+					close(held)
+					<-release
+				}
+				return nil
+			}
+			nas := &platform.Fake{AdminSessions: []string{adminSID}, ShareList: []platform.Share{{Name: "Share", Path: share}}}
+			h, reg, _ := testServerOn(t, nas, t.TempDir(), apply)
+			// A change whose apply is held keeps the next two waiting for the lock.
+			codes := make(chan int, 3)
+			go func() {
+				codes <- call(t, h, "POST", "/api/v1/spaces", "application/json", strings.NewReader(fmt.Sprintf(`{"name":"here","path":%q}`, share))).Code
+			}()
+			<-held
+			go func() {
+				codes <- call(t, h, "POST", "/api/v1/buckets", "application/json", strings.NewReader(`{"name":"first","space":"here","dir":"f"}`)).Code
+			}()
+			go func() {
+				codes <- call(t, h, "POST", second.path, second.contentType, strings.NewReader(second.body)).Code
+			}()
+			time.Sleep(100 * time.Millisecond) // both are sent, and wait for the lock
+			close(release)
+			saved := -1 // the space
+			for range 3 {
+				if code := <-codes; code < 400 {
+					saved++
+				}
+			}
+			st := reg.State()
+			if saved != 1 || len(st.Buckets) != 1 && st.Backup == nil {
+				t.Errorf("%d of two changes onto one folder saved, leaving buckets %v and backup %v; want one", saved, st.Buckets, st.Backup)
+			}
+		})
+	}
+}
+
+func TestAPIBodyOverTheCapIsTooLargeAndTrailingDataIsRefused(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return nil })
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"a body over 1 MiB", `{"user":"alice","label":"` + strings.Repeat("x", 1<<20) + `"}`, http.StatusRequestEntityTooLarge},
+		{"a second JSON value", `{"user":"alice"}{"user":"alice"}`, http.StatusBadRequest},
+		{"trailing garbage", `{"user":"alice"} x`, http.StatusBadRequest},
+	} {
+		if rec := call(t, h, "POST", "/api/v1/keys", "application/json", strings.NewReader(c.body)); rec.Code != c.want {
+			t.Errorf("POST /api/v1/keys with %s = %d %s, want %d", c.name, rec.Code, rec.Body, c.want)
+		}
+	}
+	if keys := reg.State().Keys; len(keys) != 0 {
+		t.Errorf("refused bodies saved %d keys, want none", len(keys))
+	}
+}

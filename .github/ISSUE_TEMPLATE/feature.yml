@@ -1,0 +1,42 @@
+name: Feature request
+description: Something Open S3 for Q should do that it does not.
+labels: ["enhancement", "needs-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Search existing issues and
+        [docs/requirements.md](https://github.com/davidallada/open-s3-for-q/blob/main/docs/requirements.md)
+        first — new S3 features require a concrete client that needs them.
+
+  - type: input
+    id: client
+    attributes:
+      label: S3 client or workflow that needs this
+      description: Name the concrete S3 client, tool, or NAS admin workflow that requires this feature.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do, and what stops you today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What you would like Open S3 for Q to do.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Workarounds you use now, or other approaches you considered.
+    validations:
+      required: false

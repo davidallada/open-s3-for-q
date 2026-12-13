@@ -1,0 +1,9 @@
+# Install and uninstall hooks, read by the QDK. Everything the service needs
+# is made by the service script at start (shared/open-s3-for-q.sh).
+
+pkg_post_install() {
+    # The installer runs with umask 0 and leaves its file list writable by
+    # every NAS user. At the next upgrade root deletes the old list's entries
+    # that the new package no longer has, so the list must be root's alone.
+    $CMD_CHMOD 0644 "$SYS_QPKG_DIR/.list"
+}

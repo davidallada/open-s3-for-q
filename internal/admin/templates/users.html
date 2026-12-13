@@ -1,0 +1,224 @@
+{{define "users"}}
+{{template "pagehead" (dict "title" "Users and keys" "sub" "An S3 identity is a NAS user. A key stops working when its user is deleted on the NAS." "search" "users" "pri" "Add NAS user" "href" (print .Path "/users?add=1"))}}
+{{- if .Users}}
+<div class="tblwrap">
+<table class="tbl users" id="users-table" data-pages>
+  <thead><tr><th>NAS user</th><th>State</th><th class="grow">Spaces</th><th class="num">Keys</th><th class="num">Actions</th></tr></thead>
+  <tbody>
+  {{- range .Users}}
+    <tr data-row>
+      <td class="name"><a href="{{$.Path}}/users?user={{.Name}}">{{.Name}}</a></td>
+      <td>{{if .Missing}}<span class="badge bad">Not found on the NAS</span>{{else}}<span class="badge ok">Active</span>{{end}}</td>
+      <td class="sub wrap">{{few .Spaces}}</td>
+      <td class="num">{{len .Keys}}</td>
+      <td class="act"><a class="btn sm" href="{{$.Path}}/users?key={{.Name}}">Create key</a></td>
+    </tr>
+  {{- end}}
+  </tbody>
+</table>
+{{template "pager"}}
+</div>
+{{- else}}
+{{if .State.Spaces}}{{template "empty" (dict "title" "No users yet" "sub" "A NAS user appears here when it is put on a space's list. Add one, then create its key." "pri" "Add NAS user" "href" (print .Path "/users?add=1"))}}
+{{- else}}{{template "empty" (dict "title" "No users yet" "sub" "A NAS user appears here when it is put on a space's list. Register a space first, then pick its users." "pri" "Register space" "href" (print .Path "/spaces?new=1"))}}{{end}}
+{{- end}}
+
+{{- if .NewKey}}{{template "newkey" .}}
+{{- else if .Q.Has "add"}}{{template "adduser" .}}
+{{- else}}{{with .User (.Q.Get "key")}}{{template "keyform" $}}
+{{- else with .Key (.Q.Get "access")}}{{template "keyaccess" $}}
+{{- else with .User (.Q.Get "user")}}{{template "user" $}}{{end}}
+{{- with .Key (.Q.Get "revoke")}}
+{{- $name := .AccessKey}}{{if .Label}}{{$name = print "\"" .Label "\""}}{{end}}
+{{- $used := index $.LastUsed .AccessKey}}{{$when := "Never used"}}{{if not $used.IsZero}}{{$when = print "Last used " ($used.Local.Format "2006-01-02 15:04")}}{{end}}
+{{template "confirm" (dict "v" $ "action" "/keys/revoke" "field" "revoke" "value" .AccessKey "panel" "user" "edit" ($.Q.Get "user") "title" (printf "Revoke the key %s?" $name) "body" (printf `The key %s of %s stops working at once. A client that still uses it gets "access denied". A revoked key cannot be brought back; you would create a new one.` .AccessKey .User) "note" (printf "Created %s. %s. The other keys of %s are not changed." (.Created.Format "2006-01-02") $when .User) "keep" "Keep key" "del" "Revoke key")}}
+{{- else with .User (.Q.Get "remove")}}
+{{- $note := print .Name " has no keys."}}{{if .Keys}}{{$note = "Keys that will be revoked: "}}{{range $i, $k := .Keys}}{{if $i}}{{$note = print $note ", "}}{{end}}{{$note = print $note (or $k.Label $k.AccessKey)}}{{end}}{{$note = print $note "."}}{{end}}
+{{template "confirm" (dict "v" $ "action" "/users/remove" "field" "remove" "value" .Name "panel" "user" "edit" ($.Q.Get "user") "title" (printf "Remove the user %s?" .Name) "body" (printf "%s is taken off every space, and its keys are revoked. Revoked keys cannot be brought back. The NAS account and all files stay as they are." .Name) "note" $note "keep" "Keep user" "del" "Remove user")}}
+{{- end}}{{end}}
+{{end}}
+
+{{/* A user: its keys, each with Revoke key, and Remove user in the danger zone. */}}
+{{define "user"}}{{$u := .User (.Q.Get "user")}}
+{{- $badge := "ok"}}{{$state := "Active"}}{{if $u.Missing}}{{$badge = "bad"}}{{$state = "Not found on the NAS"}}{{end}}
+{{- $sub := "NAS user on no space"}}{{with $u.Spaces}}{{$sub = print "NAS user on the space " (join . ", ")}}{{if gt (len .) 1}}{{$sub = print "NAS user on the spaces " (join . ", ")}}{{end}}{{end}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  {{template "panelhead" (dict "close" .Here "title" $u.Name "sub" $sub "badge" $badge "state" $state)}}
+  <div class="dlg-b">
+    {{- if not (or (.Key (.Q.Get "revoke")) (.User (.Q.Get "remove")))}}{{template "ferr" .}}{{end}}
+    <div>
+      <div class="row"><span class="flabel">Keys</span><span class="lbl">{{count (len $u.Keys) "key" "keys"}}</span><a class="btn sm push" href="{{.Path}}/users?user={{$u.Name}}&amp;key={{$u.Name}}&amp;still=1">Create key</a></div>
+      {{- if $u.Keys}}
+      <table class="tbl">
+        <thead><tr><th class="grow">Key</th><th>Last used</th><th class="num">Actions</th></tr></thead>
+        <tbody>
+        {{- range $u.Keys}}
+          <tr><td class="wrap">{{with .Label}}{{.}}{{else}}<span class="sub">No label</span>{{end}}{{if .Off}} <span class="badge warn">Off</span>{{end}}<div class="mono">{{.AccessKey}}</div><div class="lbl">Access: {{.Access}}</div></td><td>{{$used := index $.LastUsed .AccessKey}}{{if $used.IsZero}}Never{{else}}{{$used.Local.Format "2006-01-02 15:04"}}{{end}}<div class="lbl">Created {{.Created.Format "2006-01-02"}}</div></td><td class="act"><a class="btn sm" href="{{$.Path}}/users?user={{$u.Name}}&amp;access={{.AccessKey}}&amp;still=1">Access</a><form method="post" action="{{$.Path}}/keys/show"><input type="hidden" name="show" value="{{.AccessKey}}"><input type="hidden" name="user" value="{{$u.Name}}"><button class="btn sm">Show secret</button></form><form method="post" action="{{$.Path}}/keys/off"><input type="hidden" name="key" value="{{.AccessKey}}"><input type="hidden" name="off" value="{{if .Off}}0{{else}}1{{end}}"><button class="btn sm">{{if .Off}}Turn on{{else}}Turn off{{end}}</button></form><a class="btn sm danger" href="{{$.Path}}/users?user={{$u.Name}}&amp;revoke={{.AccessKey}}&amp;still=1">Revoke key</a></td></tr>
+        {{- end}}
+        </tbody>
+      </table>
+      {{- else}}
+      {{template "empty" (dict "title" "No keys yet" "sub" (print "A key lets an S3 client sign in as " $u.Name "."))}}
+      {{- end}}
+    </div>
+    <div class="dangerzone"><span class="sub">Removing the user takes it off every space and revokes its keys. The NAS account and its files stay as they are.</span><a class="btn danger" href="{{.Path}}/users?user={{$u.Name}}&amp;remove={{$u.Name}}&amp;still=1">Remove user</a></div>
+  </div>
+  {{template "formfoot" (dict "close" .Here "sec" "Close")}}
+</div></div>
+{{end}}
+
+{{define "adduser"}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<form method="post" action="{{.Path}}/users">
+  <input type="hidden" name="add" value="1">
+  {{template "panelhead" (dict "close" .Here "title" "Add NAS user" "sub" "Pick an account that exists on the NAS. Accounts are made in the QTS Control Panel, not here.")}}
+  <div class="dlg-b">
+    {{template "ferr" .}}
+  {{- if not .State.Spaces}}
+    <p class="sub">There are no spaces yet. Register a space first; you pick its users there.</p>
+    <p><a class="btn pri" href="{{.Path}}/spaces?new=1">Register space</a></p>
+  {{- else}}
+    <fieldset class="fill shares">
+      <div class="row"><legend class="flabel">NAS account</legend><input class="field grow" type="search" aria-label="Filter NAS accounts" placeholder="Filter NAS accounts" data-filter="accounts" hidden autofocus><span class="lbl">{{count (len .Accounts) "account" "accounts"}}</span></div>
+      <div class="list" id="accounts">
+        {{- range .Accounts}}{{if not ($.User .)}}
+        <label class="opt" data-row><input type="radio" name="account" value="{{.}}"{{if eq ($.Q.Get "account") .}} checked{{end}}><span class="name">{{.}}</span></label>
+        {{- end}}{{end}}
+        {{- range .Accounts}}{{if $.User .}}
+        <label class="opt dis" data-row><input type="radio" name="account" value="{{.}}" disabled><span class="name">{{.}}</span><span class="sub">Already added</span></label>
+        {{- end}}{{end}}
+      </div>
+    </fieldset>
+    <div class="fgroup">
+      <label class="flabel" for="name">Or type a user name <span class="fopt">(optional)</span></label>
+      <input class="field" id="name" name="name" value="{{.Q.Get "name"}}" placeholder="for example DOMAIN\jsmith" aria-describedby="name-hint">
+      <span class="fhint" id="name-hint">For a domain user, or an account the list does not show. It is checked on the NAS.</span>
+    </div>
+    <fieldset class="fgroup">
+      <legend class="flabel">Spaces this user may use</legend>
+      <div class="list two short">
+        {{- range .State.Spaces}}
+        <label class="opt"><input type="checkbox" name="spaces" value="{{.Name}}"{{if has (index $.Q "spaces") .Name}} checked{{end}}>{{.Name}}</label>
+        {{- end}}
+      </div>
+    </fieldset>
+    <label class="opt plain"><input type="checkbox" name="firstkey" value="1"{{if or (not .Posted) (.Q.Has "firstkey")}} checked{{end}}>Create a first key right after adding</label>
+  {{- end}}
+  </div>
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" (and .State.Spaces "Add NAS user"))}}
+</form>
+</div></div>
+{{end}}
+
+{{define "keyform"}}{{$u := .User (.Q.Get "key")}}
+{{- /* Opened from the user's panel (user in the query), it goes back there. */}}
+{{- $back := .Here}}{{with .Q.Get "user"}}{{$back = print $.Here "?user=" (urlquery .) "&still=1"}}{{end}}
+{{/* The head is panelhead's, inline: its sub holds markup, which a partial's argument cannot. */}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<form method="post" action="{{.Path}}/keys">
+  <input type="hidden" name="key" value="{{$u.Name}}">
+  {{- with .Q.Get "user"}}<input type="hidden" name="user" value="{{.}}">{{end}}
+  <div class="dlg-h">{{template "close" $back}}<div class="grow"><h2 class="h2" id="dlg-title">Create key for {{$u.Name}}</h2><p class="sub">{{with .Reach $u.Name}}{{if eq (len .) 1}}This key can work in the bucket <strong>{{index . 0}}</strong>, because {{$u.Name}} is a user of its space.{{else}}This key can work in the buckets <strong>{{join . ", "}}</strong>, because {{$u.Name}} is a user of their spaces.{{end}}{{else}}This key will not work in any bucket yet: {{$u.Name}} is not a user of a space that has one.{{end}}</p></div></div>
+  <div class="dlg-b">
+    <div class="fgroup">
+      <label class="flabel" for="label">Label <span class="fopt">(optional)</span></label>
+      <input class="field{{if .Err}} err{{end}}" id="label" name="label" value="{{.Q.Get "label"}}" placeholder="for example thanos compactor" maxlength="64" aria-describedby="label-hint" autofocus>
+      <span class="fhint" id="label-hint">So you know later what uses this key.</span>
+      {{if ne .ErrField "reach"}}{{template "ferr" .}}{{end}}
+    </div>
+    {{template "accessfields" (dict "v" . "user" $u.Name "form" (.AccessForm nil))}}
+  </div>
+  {{template "formfoot" (dict "close" $back "sec" "Cancel" "pri" "Create key")}}
+</form>
+</div></div>
+{{end}}
+
+{{/* What an existing key may do where: opened from a key's row in its user's panel, it goes back there. */}}
+{{define "keyaccess"}}{{$k := .Key (.Q.Get "access")}}
+{{- $name := $k.AccessKey}}{{if $k.Label}}{{$name = print "\"" $k.Label "\""}}{{end}}
+{{- $back := print .Here "?user=" (urlquery $k.User) "&still=1"}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<form method="post" action="{{.Path}}/keys/access">
+  <input type="hidden" name="access" value="{{$k.AccessKey}}">
+  {{template "panelhead" (dict "close" $back "title" (print "Access of the key " $name) "sub" (print "A key of " $k.User ". The change is in effect at once."))}}
+  <div class="dlg-b">
+    {{template "ferr" .}}
+    {{template "accessfields" (dict "v" . "user" $k.User "form" (.AccessForm $k))}}
+  </div>
+  {{template "formfoot" (dict "close" $back "sec" "Cancel" "pri" "Save")}}
+</form>
+</div></div>
+{{end}}
+
+{{/* The Access fields of the Create key and Access panels. A level select counts only under its own choice. */}}
+{{define "accessfields"}}{{$v := .v}}{{$f := .form}}
+<fieldset class="fgroup">
+  <legend class="flabel">What this key may do</legend>
+  <label class="opt plain"><input type="radio" name="reach" value="all"{{if eq $f.Reach "all"}} checked{{end}}>In every bucket of the spaces {{.user}} is a user of, now and later</label>
+  <select class="field" name="every" aria-label="Level in every bucket">{{template "leveloptions" $f.Every}}</select>
+  <label class="opt plain"><input type="radio" name="reach" value="some"{{if eq $f.Reach "some"}} checked{{end}}>Only in these buckets</label>
+  {{- with $v.Reach .user}}
+  <div class="mlist">
+    {{- range .}}
+    <div class="mrow"><label class="grow" for="b-{{.}}">{{.}}</label><select class="field" id="b-{{.}}" name="b.{{.}}"><option value="">No access</option>{{template "leveloptions" (index $f.Levels .)}}</select></div>
+    {{- end}}
+  </div>
+  {{- else}}
+  <p class="fhint">{{.user}} is not a user of a space that has a bucket yet.</p>
+  {{- end}}
+  <label class="opt plain"><input type="radio" name="reach" value="none"{{if eq $f.Reach "none"}} checked{{end}}>No bucket: the key signs in, and every bucket refuses it</label>
+  <span class="fhint">Read only lists and reads objects. Read and write also writes, overwrites and deletes them.</span>
+  {{if eq $v.ErrField "reach"}}{{template "ferr" $v}}{{end}}
+</fieldset>
+{{end}}
+
+{{define "leveloptions"}}<option value="readwrite"{{if eq (print .) "readwrite"}} selected{{end}}>Read and write</option><option value="read"{{if eq (print .) "read"}} selected{{end}}>Read only</option>{{end}}
+
+{{/* No close icon and no secondary: Done is the one way out, so the secret is not dismissed by accident (Escape does nothing).
+   Done goes to the user's panel, which takes this one's place, so the new key is seen in its list.
+   Show secret shows a key made before in this same panel (.Shown): its own title and Done, and no toast, as nothing changed. */}}
+{{/* The snippets give the plain-HTTP address when there is one: pasted, it works by IP with no certificate. */}}
+{{define "newkey"}}{{$e := or .HTTPEndpoint .Endpoint}}{{$r := .Region}}{{with .NewKey}}
+<div class="scrim panel{{if $.Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  {{- if $.Shown}}
+  {{- $name := .AccessKey}}{{if .Label}}{{$name = print "\"" .Label "\""}}{{end}}
+  <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">Secret of the key {{$name}}</h2><p class="sub">A key of {{.User}}. Each time a secret is shown, Activity records it.</p></div></div>
+  {{- else}}
+  <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">New key for {{.User}}</h2>
+    <p class="banner warn">{{template "warnicon"}}<span>Save the secret now. Later it can be shown again from the user's panel, and each time Activity records it.</span></p></div></div>
+  {{- end}}
+  <div class="dlg-b">
+    <div><div class="flabel">Access key</div><div class="row">{{template "copy" (dict "id" "access-key" "value" .AccessKey)}}</div></div>
+    <div><div class="flabel">Secret key</div><div class="row">{{template "copy" (dict "id" "secret-key" "value" .SecretKey)}}</div></div>
+    {{- if not $e}}
+    {{template "noaddress"}}
+    {{- else}}
+    <div class="row" data-tabs>
+      <span class="flabel">Ready-made settings for</span>
+      <button type="button" class="pill" data-tab="snip-aws" hidden>aws</button><button type="button" class="pill" data-tab="snip-rclone" hidden>rclone</button><button type="button" class="pill" data-tab="snip-mc" hidden>mc</button><button type="button" class="pill" data-tab="snip-env" hidden>environment</button>
+      <button type="button" class="btn sm quiet push" data-copy="snip-aws" data-copytab hidden>Copy snippet</button>
+    </div>
+    <section><h3 class="lbl nojs">aws</h3><pre class="mono pre" id="snip-aws">aws configure set aws_access_key_id {{.AccessKey}}
+aws configure set aws_secret_access_key {{.SecretKey}}
+aws configure set region {{$r}}
+aws configure set default.s3.addressing_style path
+aws --endpoint-url {{$e}} s3 ls</pre></section>
+    <section><h3 class="lbl nojs">rclone</h3><pre class="mono pre" id="snip-rclone">[nas]
+type = s3
+provider = Other
+endpoint = {{$e}}
+region = {{$r}}
+access_key_id = {{.AccessKey}}
+secret_access_key = {{.SecretKey}}
+force_path_style = true</pre></section>
+    <section><h3 class="lbl nojs">mc</h3><pre class="mono pre" id="snip-mc">mc alias set nas {{$e}} {{.AccessKey}} {{.SecretKey}} --path on
+mc ls nas</pre></section>
+    <section><h3 class="lbl nojs">environment</h3><pre class="mono pre" id="snip-env">AWS_ENDPOINT_URL={{$e}}
+AWS_REGION={{$r}}
+AWS_ACCESS_KEY_ID={{.AccessKey}}
+AWS_SECRET_ACCESS_KEY={{.SecretKey}}</pre></section>
+    {{- end}}
+  </div>
+  <div class="dlg-f">{{if $.Shown}}<a class="btn pri" href="{{$.Path}}/users?user={{.User}}&amp;still=1">Done</a>{{else}}<a class="btn pri" href="{{$.Path}}/users?user={{.User}}&amp;still=1&amp;done=key-created&amp;name={{.User}}">Done, I have saved the secret</a>{{end}}</div>
+</div></div>
+{{end}}{{end}}

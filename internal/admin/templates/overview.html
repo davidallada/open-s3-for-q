@@ -1,0 +1,74 @@
+{{define "overview"}}
+{{/* pagehead's markup, inline: its actions are the endpoints, which a partial's argument cannot carry. */}}
+<div class="head">
+  <div class="grow"><h1 class="h1">Overview</h1><p class="sub">What is served, what needs a look, and what changed lately.</p></div>
+  <div class="gap">{{template "endpoints" .}}</div>
+</div>
+{{- if not (or .State.Spaces .State.Keys)}}
+<div class="card">
+  <div class="pad"><h2 class="h2">Set up your first bucket</h2><p class="sub">Three steps, in this order.</p></div>
+  <div class="step"><span class="stepn">1</span><div class="text"><div class="strong">Register space</div><p class="sub">Pick the NAS share that will hold the files, and who may use it.</p></div><a class="btn pri" href="{{.Path}}/spaces?new=1">Register space</a></div>
+  <div class="step"><span class="stepn">2</span><div class="text"><div class="strong">Create bucket</div><p class="sub">A folder in that space: one that is there, or a new one named after the bucket.</p></div><button type="button" class="btn" disabled>Create bucket</button></div>
+  <div class="step"><span class="stepn">3</span><div class="text"><div class="strong">Create key</div><p class="sub">The access key and secret you give to the client, with ready-made settings.</p></div><button type="button" class="btn" disabled>Create key</button></div>
+</div>
+{{- else}}
+<div class="split">
+<div>
+<div class="card">
+  <div class="cardh row">
+    <h2 class="h2">Storage</h2>
+    <div class="facts push">
+      <span><strong>{{.Served}}</strong> {{if eq .Served 1}}bucket{{else}}buckets{{end}} served{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span>
+      <span><strong>{{len .Users}}</strong> {{if eq (len .Users) 1}}user{{else}}users{{end}} with <strong>{{len .State.Keys}}</strong> {{if eq (len .State.Keys) 1}}key{{else}}keys{{end}}{{if .Missing}}, <span class="warn">{{count .Missing "user" "users"}} not found on the NAS</span>{{end}}</span>
+    </div>
+  </div>
+  {{- range .Map}}
+  <div class="attn">
+    <a class="strong" href="{{$.Path}}/spaces?edit={{index .Names 0}}">{{join .Names ", "}}</a>
+    {{- if not .Used}}<span class="badge bad">Share is away</span>{{end}}
+    {{- if .NotServed}}<span class="badge bad">{{count .NotServed "bucket is" "buckets are"}} not served</span>{{end}}
+    {{- if .Used}}<span class="sub push">{{.Used}} used, {{.Free}} free</span><meter min="0" max="{{.Size}}" value="{{.Fill}}" aria-hidden="true"></meter>{{end}}
+  </div>
+  {{- end}}
+</div>
+<div class="card">
+  <div class="cardh"><h2 class="h2">Needs attention</h2></div>
+  {{- range .Buckets}}{{if .Closed}}
+  <div class="attn">
+    <span class="badge bad">Not served</span>
+    <div class="text"><strong>{{.Name}}</strong> is not served: {{.Closed}}. It comes back by itself at the next retry once the cause is fixed.</div>
+    <form method="post" action="{{$.Path}}/retry"><button class="btn sm">Retry</button></form>
+  </div>
+  {{- end}}{{end}}
+  {{- range .Spaces}}{{if .NFS}}
+  <div class="attn">
+    <span class="badge warn">Writable over NFS</span>
+    <div class="text">{{template "nfs" .Name}}</div>
+    <a class="btn sm" href="{{$.Path}}/spaces?edit={{.Name}}">Open</a>
+  </div>
+  {{- end}}{{end}}
+  {{- range .Users}}{{if .Missing}}
+  <div class="attn">
+    <span class="badge bad">Not found on the NAS</span>
+    <div class="text">The NAS user <strong>{{.Name}}</strong> is not found on the NAS, so {{if .Keys}}its {{count (len .Keys) "key is" "keys are"}} refused{{else}}it cannot have keys{{end}}.</div>
+    <a class="btn sm" href="{{$.Path}}/users?user={{.Name}}">Open</a>
+  </div>
+  {{- end}}{{end}}
+  {{- if not (or .NotServed .Missing .AnyNFS)}}
+  <div class="attn"><span class="badge ok">All good</span><div class="text">Every bucket is served, and nothing needs a look.</div></div>
+  {{- end}}
+</div>
+</div>
+<div>
+<div class="card">
+  <div class="cardh row"><h2 class="h2">Recent activity</h2><a class="push" href="{{.Path}}/activity">All activity</a></div>
+  {{- range $i, $e := .Activity}}{{if lt $i 10}}
+  <div class="attn"><span class="lbl">{{$e.Time.Local.Format "2006-01-02 15:04:05 MST"}}</span><div class="text">{{$e.Text}}</div></div>
+  {{- end}}{{else}}
+  <div class="attn"><div class="text sub">Nothing has happened yet.</div></div>
+  {{- end}}
+</div>
+</div>
+</div>
+{{- end}}
+{{end}}

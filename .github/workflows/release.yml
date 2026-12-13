@@ -1,0 +1,60 @@
+name: release
+
+# Push a tag v<QPKG_VER> (for example v0.1.0), or make a release with that tag in GitHub (which
+# pushes the tag), to publish the package and its SHA256SUMS as assets of the GitHub Release.
+# This is the only place a .qpkg is kept.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the release, or add the package to one made by hand
+      actions: read # find the CI run of the tagged commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the tag must name the version qpkg.cfg builds
+        run: |
+          v=$(sed -n 's/^QPKG_VER="\(.*\)"$/\1/p' qpkg/qpkg.cfg)
+          [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "tag $GITHUB_REF_NAME != v$v (qpkg/qpkg.cfg)"; exit 1; }
+      # This job builds without testing, and a tag can be pushed, or a release made in GitHub, at
+      # any commit. So publish only a commit that is on main and passed CI there.
+      - name: the tagged commit must be on main and have passed CI there
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          on_main=$(gh api "repos/$REPO/compare/main...$GITHUB_SHA" --jq .status)
+          case "$on_main" in
+            identical | behind) ;;
+            *) echo "$GITHUB_SHA is not on main (compare: $on_main)"; exit 1 ;;
+          esac
+          ci=$(gh run list --repo "$REPO" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" \
+            --json conclusion --jq '.[0].conclusion // "none"')
+          [ "$ci" = success ] || { echo "CI on main for $GITHUB_SHA is '$ci', not success"; exit 1; }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # a cache another workflow filled must not reach a published package
+      - run: scripts/build-qpkg.sh
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          (cd out && sha256sum ./*.qpkg > SHA256SUMS)
+          # A release made by hand in GitHub is already there; it only lacks the package. Without
+          # --clobber, a package that is already published is never replaced.
+          if gh release view "$GITHUB_REF_NAME" --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$REPO" out/*.qpkg out/SHA256SUMS
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$REPO" --title "$GITHUB_REF_NAME" --generate-notes \
+              out/*.qpkg out/SHA256SUMS
+          fi

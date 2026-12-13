@@ -1,0 +1,258 @@
+# Console design system
+
+The admin console (`internal/admin`) is built from the small set of components below. Use one of
+them, under the names below, for every page, panel, dialog and message. A change that needs a
+component or a name that is not here adds it to this doc in the same PR.
+
+"T/" means `internal/admin/templates/`, "CSS" means `internal/admin/static/console.css` and "JS"
+means `internal/admin/static/console.js`.
+
+## Constraints every component obeys
+
+- Pages are rendered on the server: Go templates, one stylesheet, one small script, all embedded.
+- Every action is a link or a form, and works without the script. The script only adds comfort
+  (copy, filter, paging, Escape, the panel's slide-out).
+- The content policy is `default-src 'self'` (set in `console`, `internal/admin/console.go`). No inline
+  `style` attribute and no inline script, so widths come from classes or `<meter>`, not from data.
+- Dark and light themes come only from the color tokens at the top of CSS. No color literal outside them.
+- The console runs in a QTS desktop window of about 1278 by 728. Design for that size first.
+- Keep the established look (IBM Plex, the storage map, right-hand panels).
+
+## Containers: the rule
+
+**A panel for anything with fields or a list. A centered dialog only for a yes or no on something
+that cannot be undone.**
+
+| Container | Holds | Examples |
+|---|---|---|
+| Panel (right-hand, full height) | create, inspect, edit, one item's sub-lists, a key's secret | Add NAS user, Register space, Create bucket, Create key, a space, a bucket, a user, New key (also for Show secret), Set up backup and Change backup |
+| Confirm dialog (centered, narrow) | one removal or revoke | Remove the bucket, Revoke the key, Turn off the backup |
+
+How both work without the script:
+
+- **Open.** A link adds a query parameter, and the server renders the container over the page:
+  `?new=1`, `?add=1`, `?edit=<name>`, `?key=<user>`, `?user=<name>`, `?remove=<name>`,
+  `?revoke=<key>`, `?access=<key>` (a key's Access), `?set=1` (Set up backup and Change backup), `?off=1`. No `<dialog>` element and no `:target`. A confirm opened from a panel keeps the
+  panel's parameter: the danger zone links to `?edit=<name>&remove=<name>&still=1`, a user's to
+  `?user=<name>&remove=<name>&still=1`, and a key row's Revoke key to `?user=<name>&revoke=<key>&still=1`.
+  Create key opened from a user's panel is `?user=<name>&key=<name>&still=1`: it takes the panel's place,
+  and so does a key row's Access, `?user=<name>&access=<key>&still=1`; its Cancel and close icon go back to the user's panel.
+  Turn off backup, in the Change backup panel's danger zone, links to `?set=1&off=1&still=1`, and its
+  Keep backup goes back to `?set=1&still=1`.
+- **Close.** Cancel, Close and the panel's close icon are links to the page without the parameter.
+  A confirm opened from a panel renders over that panel, and its "Keep ..." link goes back to the
+  panel (`?edit=<name>&still=1`, or `?user=<name>&still=1`), not to the bare list. Its form posts the
+  panel's parameter too, so a refused confirm renders over the panel again. A confirm opened without
+  one (`/buckets?remove=<name>`, typed by hand: no link leads there) goes back to the list. Create key
+  opened from a user's panel goes back the same way: its Cancel and close icon lead to the user's
+  panel, and its form posts `user`, so a refused key keeps that way back.
+- **Where a change lands.** After Revoke key, and after saving a key's Buckets, on the user's panel, still, with the toast. After
+  Remove user, on the list with the toast: the panel's item is gone. New key's Done always leads to
+  the user's panel with the toast, where the new key is in the list, whether Create key was opened
+  from the panel or from a row: New key is a panel, so the user's panel takes its place. Show secret's
+  Done leads to the user's panel too, still, with no toast: nothing changed.
+- **Focus.** The first field of a form in a panel has `autofocus`, so the keyboard starts in the
+  container: Add NAS user's account filter, Register space's and Create bucket's name, Create key's
+  label, Set up backup's password. The browser skips a field that is still hidden when it looks, so the script focuses the
+  account filter when it shows it; without the script that panel focuses nothing. An item
+  panel (a space, a bucket, a user) has no `autofocus`: its first job is reading, and its first
+  field is below its facts.
+- **Motion.** A panel slides in by CSS on load. `still` in the query or a refused form turns that
+  off, so a reload from inside an open panel does not slide again. The one condition
+  is `view.Still` (`internal/admin/console.go`), which every panel uses. A panel that takes the
+  place of the one it was posted from is still too, so it reads as the same panel changing: New key
+  (after Create key, and after Show secret), Create key after Add NAS user with "first key" (its redirect adds `still=1`),
+  Create key opened from a user's panel, the user's panel after New key's Done, and after Revoke key.
+- **The script adds** Escape, which follows the close link of the container on top: on a
+  confirm over a panel it is Keep, so the confirm closes and the panel stays, without sliding. It
+  also adds the slide-out before a panel's close link is followed, not with reduced
+  motion. Nothing else depends on it.
+
+A dialog never holds a form with fields. A panel never asks a yes or no.
+
+## Components
+
+Status: **exists** = true in the code today; **exists, to merge** = today it is two or more things
+to fold into one.
+
+| Component | Job | Use / do not use | Parts | Variants | Class, partial | Status |
+|---|---|---|---|---|---|---|
+| Tokens | One scale for type, space, radius and shadow | Always. No new size literal outside the scales | See Tokens | dark, light | `:root` in CSS | exists: colors, then the scales in their own `:root`; every `font-size`, padding, gap, radius and shadow literal equal to a step uses its token, but the circles |
+| Page head | Title, one-sentence intro, page actions | Every page, About included | `h1`, `.sub` intro, actions row: search, then the primary, on the right | with or without search | `.head`, `{{define "pagehead"}}` | exists (T/layout.html), used by every page but Overview. Overview's head is `pagehead`'s markup inline, with an intro: its actions are the endpoints (`endpoints`, T/layout.html), markup that a partial's argument cannot carry, and a `pagehead` key for them would have one caller |
+| Button | One look per intent | `pri`: the one primary in a container. `danger`: starts a removal, by opening a confirm or by marking a member for removal (the space panel). `del`: commits a removal, in a confirm only. `quiet`: a third action | label | default, `pri`, `quiet`, `danger`, `del`, each with `sm` | `.btn` | exists |
+| Icon button | A control with only an icon | Panel close, and nothing else | 28 px square, `aria-label` | n/a | `.iconbtn` | exists: the panel close only (`.dlg-h .iconbtn` keeps its offset) |
+| Field | Label, control, hint, error | Every input | `.fgroup`, `.flabel`, optional mark `.fopt`, control `.field`, `.fhint`, `.ferr role=alert` | text, select, select with a no-script "Show" button | `.fgroup`, `{{define "field"}}` | classes exist; no partial: the 4 text fields have 4 option sets (Add NAS user's name has no `autofocus`; Register space's has it and a template in its placeholder; Create key's label adds `maxlength`, the `err` class and its error under it; Create bucket's name is not optional and adds `autocomplete`, `data-bucketname` and the script's error), so a `dict` partial would carry 5 optional keys with one caller each |
+| Form error | Says why a submit was refused | See Errors | `.ferr role="alert"` | n/a | `{{define "ferr"}}` | exists (T/layout.html) |
+| Pick list | Choose one or many from a long list, with a filter | Panel pickers of 6 or more options. Fewer: plain check boxes or a select | legend, filter, count, `.opt` rows | radio, check box, two columns | `.list`, `.opt` | exists |
+| Member list | Add and remove members, and show what saving will do; or, read-only, one row per item with a select | A space's users; a key's level per bucket (`accessfields`, T/users.html: each bucket's row has a select of No access, Read and write, Read only) | `.mrow` rows with Remove, Undo, Add; consequence banner | n/a | `.mlist`, `.mrow` | exists; its read-only use in the bucket panel (T/buckets.html) is to move to Key-value or a plain list |
+| Data table | Lists items; the name opens the item | Every list page; a panel's sub-list as `.tbl` alone (a user's keys) | search, `.tbl`, pager | n/a | `.tblwrap`, `.tbl`, `{{define "pager"}}` | exists; the user panel's key list (T/users.html) is a `.tbl` without search or pager, two lines a row (label over access key, last used over created) so it fits the 520 px panel; a third line under the access key says what the key may do where (`access`); its actions are Access (a link to the key's Access panel), Show secret (a `btn sm` in a POST form: the secret is never the answer to a GET), Turn off or Turn on (a `btn sm` in a POST form) and Revoke key |
+| State badge | One word for a state, one color for its severity | States only. Never a label like "Warning" | word | `ok`, `warn`, `bad`, neutral (no modifier, on `--mute-bg`/`--mute-tx`) | `.badge` | exists; the plain `.badge` has the neutral colors, for a space panel's "Will be removed" and "New" |
+| Banner | A message inside a page or a panel | `note`: a fact. `warn`: a risk. `bad`: broken now, or a refused action with no field | optional icon, text, optional action | `note`, `warn`, `bad` | `.banner` | classes exist; not a partial: a partial cannot take markup, and most banners hold some (an icon, a `mono` span, a form, a loop over keys); the confirm banners are in `confirm`. One text-only `bad` banner is a partial, `noaddress` (T/layout.html): in place of every S3 address when the NAS's own address is not found (`endpoints`, the bucket panel, the new key's snippets) |
+| Toast | The result of a change | After every POST that changes state. Its verb is the button's verb | text, Dismiss link | n/a | `.toast` in T/layout.html, messages in `results` (`internal/admin/console.go`) | exists |
+| Empty state | Says what goes here and the next step | An empty table, and an empty card on Overview | title without a period, one sentence, at most one primary | table, card | `.empty`, `{{define "empty"}}` | the table shape is `empty` (T/layout.html), used by Users, Spaces, Buckets, Activity and the user panel's keys (with no primary: Create key is just above it); the card shape (T/overview.html) has one caller and stays inline |
+| Panel | An item or a form, full height on the right | See the container rule | head: title, one-line sub, close icon. Body that scrolls. Danger zone last in the body. Footer: secondary, then primary, right-aligned | form, read-only | `.scrim.panel .dlg`, partials `panelhead` (dict: close, title, sub; optional mono, a path after sub; optional badge and state) and `formfoot` (dict: close, sec; optional pri) | exists 10 times (5 in T/users.html, 2 in T/spaces.html, 2 in T/buckets.html, and 1 in T/backup.html for Set up backup and Change backup); `panelhead` and `formfoot` (T/layout.html) in each but two: Create key's head is `panelhead`'s markup inline, as its sub holds `<strong>`, and New key has no close icon and no secondary, so Done is the only way out and Escape does nothing (its foot is inline: Done is a link, not a submit). Show secret answers with the same New key panel for a key made before (`view.Shown`): its own title, a `sub` in place of the warning, and its own Done. `panelhead`'s sub is optional (Create bucket has none). The wrapper stays inline |
+| Confirm dialog | A yes or no on something that cannot be undone | Removals and revokes only | title, form error (first in the body), body (what stops, what stays, can it be undone), `note` banner of side effects, Keep link, `del` button | with or without `del` (cannot be done yet) | `.dlg.narrow`, `{{define "confirm"}}` (T/layout.html; dict: v, action, field, value, optional edit and panel (its query parameter, `edit` unless given; the user panel's is `user`), title, body, note, keep, optional del) | exists: `confirm` has 5 callers (2 in T/users.html, and 1 each in T/spaces.html, T/buckets.html and T/backup.html), and they are the only centered dialogs; its ids are `confirm-title` and `confirm-body`, so it can share a page with a panel |
+| Copy field | A value with a Copy button | Endpoint, keys, bucket URL | `.mono.code` with an `id`, `.btn.sm[data-copy]` hidden until the script runs | n/a | `{{define "copy"}}` | exists (T/layout.html), used by the bucket panel, the new key (twice) and `endpoints` (T/layout.html: the plain-HTTP and HTTPS addresses under their labels, or the one address, at the NAS's own address, or `noaddress`), each in its own `.row` wrapper; `endpoints` is shared by Overview's head and About's Endpoint card |
+| Key-value | Facts about one item | Panels and About | `dl` of `dt`/`dd` | n/a | `.kv` | exists, to merge: `.kv` and `.about dl`, in a change that may move pixels: About's label and value are on one line at the two ends, and its label "Open S3 for Q version" is wider than the 90 px label column of `.kv` |
+| Row list | Rows of text with a badge and an action, in a card | Overview cards | badge, text, action | n/a | `.attn` | exists, to merge: `.attn` and `.step` (the first run only), in a change that may move pixels: `.step` has a 14 px gap, not 12, a 280 px text basis, not 320, and a rule above each row, which draws the line under the card's intro |
+
+The snippet tabs (`.pill`, T/users.html) have one caller and are not a system component.
+
+Go templates have no slots. A partial that needs several values (`confirm`, `pagehead`, `field`)
+takes them through the `dict` template function (`internal/admin/console.go`, next to `count`),
+which pairs names with values and refuses an odd count or a name that is not a string. A panel
+keeps its wrapper inline in its page and shares only `panelhead` and `formfoot`.
+
+## Vocabulary
+
+One name per action, kept through its whole flow. `<name>` is the item's name.
+
+| Action | Opened by | Container title | Submit | Secondary | Toast |
+|---|---|---|---|---|---|
+| Add a user | "Add NAS user" | Add NAS user | Add NAS user | Cancel | `<name>` added. Create a key for it from its row. |
+| Register a space | "Register space" | Register space | Register space | Cancel | Space `<name>` registered. Next: create a bucket in it. |
+| Create a bucket | "Create bucket" | Create bucket | Create bucket | Cancel | Bucket `<name>` created. |
+| Create a key | "Create key" | Create key for `<user>` | Create key | Cancel | Key for `<user>` created. |
+| See the new secret | (after Create key) | New key for `<user>` | Done, I have saved the secret | none | Key for `<user>` created. |
+| Open an item | its name, a link; "Open" where a button is needed (Overview) | `<name>` | n/a | Close | n/a |
+| Change a space's users | (in the space panel) | `<name>` | Save users | Cancel | Users of `<name>` saved. |
+| Remove a user | "Remove user", in its panel's danger zone | Remove the user `<name>`? | Remove user | Keep user | User `<name>` removed, and its keys revoked. |
+| Remove a space | "Remove space", in its panel | Remove the space `<name>`? | Remove space | Keep space | Space `<name>` removed. |
+| Remove a bucket | "Remove bucket", in its panel | Remove the bucket `<name>`? | Remove bucket | Keep bucket | Bucket `<name>` removed. |
+| Change what a key may do where | "Access", on a key row of the user's panel | Access of the key `<label or access key>` | Save | Cancel | Access of the key `<name>` saved. Activity: Access of the key `<name>` of `<user>` changed from `<old>` to `<new>`. |
+| Turn a key off, or on again | "Turn off" or "Turn on", on a key row of the user's panel | n/a: no confirm, it can be undone | Turn off / Turn on | n/a | Key `<name>` turned off. / Key `<name>` turned on. Activity: Key `<name>` of `<user>` turned off (or on). |
+| Revoke a key | "Revoke key", in the user's panel | Revoke the key `<label or access key>`? | Revoke key | Keep key | Key `<name>` revoked. |
+| Show a key's secret again | "Show secret", on a key row of the user's panel | Secret of the key `<label or access key>` | Done | none | none: nothing changed. Activity: Secret of the key `<name>` of `<user>` shown. |
+| Retry not-served buckets | "Retry" | n/a | Retry | n/a | Retried: every bucket is served. / Retried: some buckets are still not served. |
+| Set up the backup | "Set up backup" | Set up backup | Set up backup | Cancel | Backup set up. The first backup is being written now. Activity: Backup set up: into `<folder>`, keeping `<n>`. |
+| Change the backup | "Change backup" | Change backup | Save backup | Cancel | Backup saved. A backup is being written now. Activity: Backup changed: into `<folder>`, keeping `<n>`, with "; password changed" when it did. Never the password. |
+| Turn off the backup | "Turn off backup", in the Change backup panel's danger zone | Turn off the backup? | Turn off backup | Keep backup | Backup turned off. The backups already written stay in their folder. Activity: Backup turned off. |
+
+Confirm titles are "Remove the `<kind>` `<name>`?", "Revoke the key `<name>`?" or "Turn off the backup?". The buttons are
+"Keep `<kind>`" and "`<Verb>` `<kind>`".
+
+| State | Word | Badge |
+|---|---|---|
+| A bucket is served | Served | `ok` |
+| A bucket is not served | Not served | `bad` |
+| A key is turned off | Off | `warn`, after the key's label on its row |
+| A user's account is on the NAS | Active | `ok` |
+| A user's account is not on the NAS | Not found on the NAS | `bad` (on every page) |
+| A space's share is not mounted | Share is away | `bad` |
+| A share is writable over NFS | Writable over NFS | `warn` |
+| A member will be removed when you save | Will be removed | neutral |
+| A member will be added when you save | New | neutral |
+| Nothing needs a look | All good | `ok` |
+| The last backup was written | Written | `ok` |
+| The last backup failed | Failed | `bad` |
+| No backup since the start | Not yet | neutral |
+
+The Backup page names the state directory "State folder" (T/backup.html), on and off: the
+restore steps in [backup-and-restore.md](backup-and-restore.md) extract into the **State folder**
+the Backup page shows.
+
+About's This install card names the license "License" (Apache-2.0) and the notices file
+"Third-party notices": "In the app's install folder, `THIRD_PARTY_NOTICES`". No path: the binary
+is not told its install folder; only the service script knows it (`QPKG_ROOT`).
+
+**Password fields** (Set up backup and Change backup only): "Password" and "Password again", each
+`type="password"` with `autocomplete="new-password"`, and never a `value`, not even after a refused
+form. On Change backup both are marked optional, and the hint says that left empty the password
+stays as it is. The panel has no Show folders button: a GET of the form would put the password in
+the URL. Its one folder select lists `<share>` (the whole share) and `<share>/<folder>`, only those
+a backup may go to.
+
+## Rules
+
+**Errors.** A refused action always says why, in one of three places:
+1. Under its field, when the error is about one field (Create key's label). A form
+   with several fields says which in `view.ErrField`, set by its handler (Set up backup: password,
+   password again, folder, backups to keep); with none, the error is at the top.
+2. Otherwise at the top of the open panel's or dialog's body, never at the bottom. With a confirm
+   over a panel, the confirm shows it and the panel does not.
+3. With no container open, in the page banner (`.banner.bad`, T/layout.html): the page is
+   rendered before the layout, and a refusal that no `ferr` showed goes to the banner.
+
+An error is never dropped. Errors say what went wrong and how to fix it, and do not apologize. An error
+is a sentence to the owner, with a capital and a full stop, in the words of the tables above, and
+names the item without a program's `verb "name":` prefix. Under a confirm its body says what to do
+first, so the error says only what is wrong ("The space metrics still has buckets."). The registry's
+and the API's texts are the same sentences: `invalid`/`notFound` in `internal/registry` and
+`sentence`/`refuse` in `internal/admin` make them.
+
+**Empty states.** A title that says what is missing ("No buckets yet"), one sentence on what goes
+here, and the one action that fills it. If that action needs something else first, offer that
+instead (the Buckets page does this when there is no space yet).
+
+**Page head.** Every page uses `pagehead` (Overview its markup, see Page head): an `h1` that matches the navigation, a one-sentence
+intro, then on the right the search and then the primary. One primary per page.
+
+**Row actions.** The name opens the item's panel. At most one other row action, never a
+destructive one (Users keeps "Create key"). Remove and Revoke live only in the item
+panel: Remove in its danger zone, Revoke on the key rows of the user's panel, beside Show secret.
+
+**Confirms.** The body says what stops, what stays, and that it cannot be undone. A `note` banner
+lists the side effects (keys revoked, buckets in the space). If the action cannot be done yet, the
+body says what to do first and there is no `del` button (Remove space does this while the space has buckets).
+
+## Tokens
+
+Only a literal that equals a step exactly uses its token. Any other literal stays until a change
+moves it onto a scale after a look in the dev server.
+
+| Token | Value |
+|---|---|
+| `--fs-1` | 12px |
+| `--fs-2` | 13px |
+| `--fs-3` | 14px |
+| `--fs-4` | 16px |
+| `--fs-5` | 20px |
+| `--sp-1` .. `--sp-6` | 4, 8, 12, 16, 20, 24 px, in `padding` and `gap`; 6, 10, 14, 18, 28, 36 and larger stay literal |
+| `--r-sm` | 3px |
+| `--r-md` | 4px |
+| `--r-lg` | 6px |
+| `--r-xl` | 8px |
+| `--shadow-lg` | `0 24px 60px rgba(0,0,0,.35)` |
+| `--shadow-md` | `0 12px 30px rgba(0,0,0,.35)` |
+
+Circles stay literal: the status dot, the radio button, the step number, the pill.
+
+## Where to see each component
+
+Start the dev server, with sample data on the fake platform and no login:
+
+```sh
+OS3Q_DEV_LISTEN=127.0.0.1:7099 go test -v -run '^TestDevServer$' -timeout 0 ./cmd/open-s3-for-q
+```
+
+Paths are under the URL it prints; Ctrl-C stops it. Its sample data is in
+`cmd/open-s3-for-q/dev_test.go`.
+
+| Component | Path |
+|---|---|
+| Page head, data table, pager | `/users` (13 users), `/activity` (13 entries) |
+| Row list, state badges, Retry | `/` (bucket image-cache not served, user old-ci not found, space registry on NFS) |
+| Panel, read-only, with a `bad` banner | `/buckets?edit=image-cache` |
+| Panel with a member list | `/spaces?edit=metrics` |
+| Panel with pick lists and a `warn` banner | `/spaces?new=1&share=Lab` |
+| Form panel with a select | `/buckets?new=1` |
+| Field with an error under it | `/buckets?new=1`, type `Not_A_Name` (the script shows it) |
+| Panel, an item with a sub-list and a danger zone | `/users?user=metrics-svc` (one key), `/users?user=frank` (no keys), `/users?user=old-ci` (not found on the NAS; Overview's Open leads there) |
+| Confirm dialog | over its panel: `/buckets?edit=traces&remove=traces&still=1`, `/users?user=carol&remove=carol&still=1`, and Revoke key on a row of `/users?user=metrics-svc`; the "remove first" variant: `/spaces?edit=metrics&remove=metrics&still=1`; without a panel: `/buckets?remove=traces` |
+| Key-value, copy field | `/buckets?edit=traces`, `/about` |
+| Toast | `/buckets?done=bucket-created&name=traces` |
+| Form panel, and New key's secret in the same panel | `/users?key=carol`, then Create key (old-ci is not on the NAS, so its key is refused, with the reason under the label); from a user's panel: Create key on `/users?user=metrics-svc`, then Done; Show secret on a key row of `/users?user=metrics-svc` |
+| Backup page, form panel with password fields, a select and a danger zone, its confirm | `/backup` (on, with the backup written at the start), `/backup?set=1`, `/backup?set=1&off=1&still=1` |
+| Empty states | not in the dev server (it always has data); `TestConsoleFirstRun` in `cmd/open-s3-for-q/console_test.go` renders the first run |
+
+## Not doing
+
+| What | Why |
+|---|---|
+| A CSS framework or a build step | One embedded stylesheet is enough, and a build step would be the first one in the repo |
+| `<dialog>` and `showModal` as the base | Modal behavior needs the script, and every action must work without it. A later enhancement at most |
+| A restyle of the palette, fonts or storage map | Keep the existing palette, fonts and layout; focus changes on consistency |
+| A general tabs component | One caller (the new key's snippets) |
+| Toasts that dismiss themselves, or a stack of them | One result per page load is all the server produces |
+| More validation in the browser | The server decides; the bucket name check in JS stays the only one |
+| A component gallery route | `consoleTemplate` is unexported, so a gallery needs a dev hook in the production binary or a new internal test server; the URL table above costs nothing |

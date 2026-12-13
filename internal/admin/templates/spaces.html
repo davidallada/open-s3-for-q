@@ -1,0 +1,128 @@
+{{define "spaces"}}
+{{template "pagehead" (dict "title" "Spaces" "sub" "A space is a NAS share, or a folder in one, that holds buckets. Only the users on its list can have keys for it." "search" "spaces" "pri" "Register space" "href" (print .Path "/spaces?new=1"))}}
+{{- if .Spaces}}
+<div class="tblwrap">
+<table class="tbl spaces" id="spaces-table" data-pages>
+  <thead><tr><th>Space</th><th class="grow">Share and folder</th><th class="num">Buckets</th><th class="num">Share used</th><th class="num">Share free</th><th class="grow">Users</th></tr></thead>
+  <tbody>
+  {{- range .Spaces}}
+    <tr data-row>
+      <td class="name"><a href="{{$.Path}}/spaces?edit={{.Name}}">{{.Name}}</a></td>
+      <td class="wrap"><span class="mono">{{.Path}}</span>{{if .NFS}}<div class="nfs"><span class="badge warn">Writable over NFS</span></div>{{end}}</td>
+      <td class="num">{{len .Buckets}}</td>
+      <td class="num">{{.Used}}</td>
+      <td class="num">{{.Free}}</td>
+      <td class="sub wrap">{{few .Users}}</td>
+    </tr>
+  {{- end}}
+  </tbody>
+</table>
+{{template "pager"}}
+</div>
+{{- else}}
+{{template "empty" (dict "title" "No spaces yet" "sub" "A space is a NAS share that holds buckets. Registering one changes nothing in the share." "pri" "Register space" "href" (print .Path "/spaces?new=1"))}}
+{{- end}}
+
+{{- if .Q.Has "new"}}{{template "newspace" .}}
+{{- else}}{{with .Space (.Q.Get "edit")}}{{template "space" $}}{{end}}
+{{- with .Space (.Q.Get "remove")}}
+{{- $body := printf "The space is taken off the list. The share %s and every file in it stay as they are. You can register the space again later; keys are kept." .Path}}
+{{- $note := "No user is on its list."}}{{if .Users}}{{$note = printf "Users of this space: %s." (join .Users ", ")}}{{end}}
+{{- $del := "Remove space"}}
+{{- if .Buckets}}
+{{- $body = printf "Remove its buckets first; then the space can be removed. The share %s and its files stay as they are either way." .Path}}
+{{- $note = printf "Buckets in this space: %s." (join .Buckets ", ")}}{{$del = ""}}
+{{- end}}
+{{template "confirm" (dict "v" $ "action" "/spaces/remove" "field" "remove" "value" .Name "edit" ($.Q.Get "edit") "title" (printf "Remove the space %s?" .Name) "body" $body "note" $note "keep" "Keep space" "del" $del)}}
+{{- end}}{{end}}
+{{end}}
+
+{{define "newspace"}}{{$share := .Share (.Q.Get "share")}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<form method="post" action="{{.Path}}/spaces">
+  <button class="vh" tabindex="-1" aria-hidden="true">Register space</button>
+  <input type="hidden" name="new" value="1">
+  {{template "panelhead" (dict "close" .Here "title" "Register space" "sub" "Nothing is created or moved on the NAS. The share is only put on the list.")}}
+  <div class="dlg-b">
+    {{template "ferr" .}}
+    <div class="fgroup">
+      <label class="flabel" for="name">Name of the space <span class="fopt">(optional)</span></label>
+      <input class="field" id="name" name="name" value="{{.Q.Get "name"}}" placeholder="for example {{with $share}}{{lower .Name}}{{else}}backups{{end}}" aria-describedby="name-hint" autofocus>
+      <span class="fhint" id="name-hint">{{with $share}}Left empty, the space is named after the share: {{lower .Name}}.{{else}}Left empty, the space is named after the share, in lower case.{{end}}</span>
+    </div>
+    <fieldset class="fill shares">
+      <div class="row"><legend class="flabel">Share</legend><input class="field grow" type="search" aria-label="Filter shares" placeholder="Filter shares" data-filter="shares" hidden><span class="lbl">{{.AvailableShares}} of {{len .Shares}} available</span></div>
+      <div class="list" id="shares" data-submit="show-folders">
+        {{- range .Shares}}
+        <label class="opt{{if .Taken}} dis{{end}}" data-row><input type="radio" name="share" value="{{.Name}}"{{if .Taken}} disabled{{end}}{{if eq ($.Q.Get "share") .Name}} checked{{end}}><span class="name">{{.Name}}</span>{{if .NFS}}<span class="badge warn">Writable over NFS</span>{{end}}<span class="sub grow">{{.Note}}</span><span class="lbl">{{with .Free}}{{.}} free{{end}}</span></label>
+        {{- end}}
+      </div>
+    </fieldset>
+    {{- with $share}}{{if .NFS}}
+    <p class="banner warn">{{template "nfs" ""}} You can still register it.</p>
+    {{- end}}{{end}}
+    <div class="fgroup">
+      <label class="flabel" for="folder">Folder in {{with $share}}{{.Name}}{{else}}the share{{end}} <span class="fopt">(optional)</span></label>
+      <div class="row">
+        <select class="field grow" id="folder" name="folder" aria-describedby="folder-hint">
+          <option value="">The whole share</option>
+          {{- range .Folders}}<option value="{{.}}"{{if eq . ($.Q.Get "folder")}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+        <button class="btn sm nojs" id="show-folders" name="still" value="1" formmethod="get" formaction="{{.Path}}/spaces">Show folders</button>
+      </div>
+      <span class="fhint" id="folder-hint">{{if $share}}Buckets become folders inside the one you pick.{{else}}Pick a share to see its folders.{{end}}</span>
+      {{with .FolderErr}}<p class="ferr">The folders cannot be listed: {{.}}</p>{{end}}
+    </div>
+    <fieldset class="fill users">
+      <div class="row"><legend class="flabel">Users who may have keys for it</legend><input class="field grow" type="search" aria-label="Filter users" placeholder="Filter users" data-filter="space-users" hidden></div>
+      <div class="list two" id="space-users">
+        {{- range .Accounts}}
+        <label class="opt" data-row><input type="checkbox" name="users" value="{{.}}"{{if has (index $.Q "users") .}} checked{{end}}>{{.}}</label>
+        {{- end}}
+      </div>
+    </fieldset>
+  </div>
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Register space")}}
+</form>
+</div></div>
+{{end}}
+
+{{define "space"}}{{$sp := .Space (.Q.Get "edit")}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<form method="post" action="{{.Path}}/spaces/users" data-members>
+  <input type="hidden" name="edit" value="{{$sp.Name}}">
+  {{template "panelhead" (dict "close" .Here "title" $sp.Name "sub" "Space on" "mono" $sp.Path)}}
+  <div class="dlg-b">
+    {{- if not (.Q.Has "remove")}}{{template "ferr" .}}{{end}}
+    {{- if $sp.NFS}}
+    <p class="banner warn">{{template "nfs" ""}}</p>
+    {{- end}}
+    <dl class="kv">
+      <dt>Buckets</dt><dd>{{if $sp.Buckets}}{{join $sp.Buckets ", "}}{{else}}none yet{{end}}</dd>
+      <dt>Share used</dt><dd>{{or $sp.Used "unknown: the share is not there now"}}</dd>
+      <dt>Share free</dt><dd>{{or $sp.Free "unknown: the share is not there now"}}</dd>
+    </dl>
+    <fieldset>
+      <div class="row"><legend class="flabel">Users of this space</legend></div>
+      <div class="mlist" id="members">
+        {{- range $sp.Users}}
+        <div class="mrow" data-member><label><input type="checkbox" name="users" value="{{.}}"{{if $.Ticked . true}} checked{{end}}><span>{{.}}</span></label><span class="badge" data-gone hidden>Will be removed</span>{{with $.KeyCount .}}<span class="lbl">{{count . "key" "keys"}}</span>{{end}}<button type="button" class="btn sm danger" data-remove hidden>Remove</button><button type="button" class="btn sm quiet" data-undo hidden>Undo</button></div>
+        {{- end}}
+      </div>
+      <p class="fhint">A user on this list can have keys that work in the buckets of the space. Taking a user off also takes these buckets off its keys.</p>
+    </fieldset>
+    <p class="banner bad" data-loses hidden></p>
+    <fieldset>
+      <div class="row"><legend class="flabel">Add a user</legend><input class="field grow" type="search" aria-label="Search NAS accounts" placeholder="Search NAS accounts" data-filter="cands" hidden></div>
+      <div class="mlist cands" id="cands">
+        {{- range .Accounts}}{{if not (has $sp.Users .)}}
+        <div class="mrow" data-row><label><input type="checkbox" name="users" value="{{.}}"{{if $.Ticked . false}} checked{{end}}><span>{{.}}</span></label><span class="badge" data-new hidden>New</span>{{with $.KeyCount .}}<span class="lbl">{{count . "key" "keys"}}</span>{{end}}<button type="button" class="btn sm danger" data-remove hidden>Remove</button><button type="button" class="btn sm" data-add hidden>Add</button></div>
+        {{- end}}{{end}}
+      </div>
+    </fieldset>
+    <div class="dangerzone"><span class="sub">Removing the space only takes it off the list. The share and its files stay as they are.</span><a class="btn danger" href="{{.Path}}/spaces?edit={{$sp.Name}}&amp;remove={{$sp.Name}}&amp;still=1">Remove space</a></div>
+  </div>
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Save users")}}
+</form>
+</div></div>
+{{end}}

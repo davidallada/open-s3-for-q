@@ -1,0 +1,99 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: go mod tidy leaves no diff
+        run: go mod tidy && git diff --exit-code -- go.mod go.sum
+      - name: go mod verify
+        run: go mod verify
+      - run: go vet ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - run: go test -race ./...
+      # Giving a file to another user needs root, so this one test runs again under sudo.
+      # The grep fails the step if the test was skipped.
+      - name: ownership test as root
+        run: |
+          go test -c -o /tmp/cmd.test ./cmd/open-s3-for-q
+          sudo /tmp/cmd.test -test.v -test.run '^TestNewFilesBelongToTheUser$' | tee /tmp/ownership.log
+          grep -q -- '--- PASS: TestNewFilesBelongToTheUser' /tmp/ownership.log
+
+  # Lints the workflows themselves.
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
+      # The runner has python3 but no pip, so zizmor comes as its release binary, checked by hash.
+      - name: zizmor
+        env:
+          ZIZMOR_VERSION: 1.32.0
+          ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/zizmor.tar.gz" "https://github.com/zizmorcore/zizmor/releases/download/v$ZIZMOR_VERSION/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ZIZMOR_SHA256  $RUNNER_TEMP/zizmor.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP" zizmor
+          "$RUNNER_TEMP/zizmor" --offline .github/
+
+  # Builds the QPKG for the NAS, to prove it builds. The file is published only with a
+  # release (release.yml), so pull requests leave no artifacts behind.
+  qpkg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: scripts/build-qpkg.sh
+      # The NAS has an old glibc, so the binary the package ships must be static.
+      - name: the packaged binary is static
+        run: file qpkg/x86_64/open-s3-for-q | grep -q 'statically linked'
+      - name: license and notices are in the package tree
+        run: |
+          grep -q '^github.com/versity/versitygw v' qpkg/shared/THIRD_PARTY_NOTICES
+          grep -q '^versitygw - Versity S3 Gateway$' qpkg/shared/THIRD_PARTY_NOTICES
+          grep -q '^IBM Plex (internal/admin/static/fonts), SIL Open Font License 1.1$' qpkg/shared/THIRD_PARTY_NOTICES
+      - name: service script, linted and run against the binary
+        run: |
+          shellcheck -s sh qpkg/shared/open-s3-for-q.sh test/qpkg/service_test.sh scripts/build-qpkg.sh qpkg/package_routines
+          sh test/qpkg/service_test.sh qpkg/x86_64/open-s3-for-q

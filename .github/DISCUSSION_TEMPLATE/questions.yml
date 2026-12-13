@@ -1,0 +1,32 @@
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for using **Open S3 for Q**! Search existing discussions and issues first — your
+        question may already be answered.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What are you trying to do, and what's the question?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Open S3 for Q version
+  - type: input
+    id: firmware
+    attributes:
+      label: QuTS hero firmware version
+  - type: input
+    id: client
+    attributes:
+      label: S3 client / SDK
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Config snippets, commands, or logs (redact any secrets).

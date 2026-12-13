@@ -1,0 +1,106 @@
+{{define "buckets"}}{{$in := .Q.Get "in"}}
+{{template "pagehead" (dict "title" "Buckets" "sub" "A bucket is a folder in a space, served over S3. Removing a bucket stops serving it, and its folder and files stay in the share." "pri" "Create bucket" "href" (and .State.Spaces (print .Path "/buckets?new=1")))}}
+{{- if .Buckets}}
+<div class="row">
+  <form method="get" action="{{.Path}}/buckets" class="row">
+    <label class="row" for="in"><span class="flabel">Space</span></label>
+    <select class="field" id="in" name="in" data-submit="filter-show">
+      <option value="">All spaces</option>
+      {{- range .State.Spaces}}<option{{if eq .Name $in}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <button class="btn sm nojs" id="filter-show">Show</button>
+  </form>
+  <input class="field" type="search" aria-label="Search buckets" placeholder="Search buckets" data-filter="buckets-table" hidden>
+</div>
+<div class="tblwrap">
+<table class="tbl buckets" id="buckets-table" data-pages>
+  <thead><tr><th>Bucket</th><th class="grow">Location</th><th class="grow">Who can use it</th><th class="grow">State</th></tr></thead>
+  <tbody>
+  {{- range .Buckets}}{{if or (not $in) (eq .Space $in)}}
+    <tr data-row>
+      <td class="name"><a href="{{$.Path}}/buckets?edit={{.Name}}">{{.Name}}</a></td>
+      <td class="wrap"><span class="mono">{{.Path}}</span><div class="lbl">space {{.Space}}</div></td>
+      <td class="sub wrap">{{few .Users}}</td>
+      <td class="wrap">{{if .Closed}}<span class="badge bad">Not served</span><form method="post" action="{{$.Path}}/buckets/retry"><button class="btn sm quiet">Retry</button></form><div class="lbl">{{.Closed}}</div>{{else}}<span class="badge ok">Served</span>{{end}}</td>
+    </tr>
+  {{- end}}{{end}}
+  </tbody>
+</table>
+{{template "pager"}}
+</div>
+{{- else}}
+{{if .State.Spaces}}{{template "empty" (dict "title" "No buckets yet" "sub" "A bucket is a folder in a space." "pri" "Create bucket" "href" (print .Path "/buckets?new=1"))}}
+{{- else}}{{template "empty" (dict "title" "No buckets yet" "sub" "A bucket is a folder in a space. Register a space first." "pri" "Register space" "href" (print .Path "/spaces?new=1"))}}{{end}}
+{{- end}}
+
+{{- if and (.Q.Has "new") .State.Spaces}}{{template "newbucket" .}}
+{{- else}}{{with .Bucket (.Q.Get "edit")}}
+{{- $badge := "ok"}}{{$state := "Served"}}{{if .Closed}}{{$badge = "bad"}}{{$state = "Not served"}}{{end}}
+<div class="scrim panel{{if $.Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  {{template "panelhead" (dict "close" $.Here "title" .Name "sub" (print "Bucket in the space " .Space) "badge" $badge "state" $state)}}
+  <div class="dlg-b">
+    {{if not ($.Q.Has "remove")}}{{template "ferr" $}}{{end}}
+    {{- if .Closed}}
+    <div class="banner bad"><span class="grow">{{.Closed}}</span><form method="post" action="{{$.Path}}/buckets/retry"><input type="hidden" name="edit" value="{{.Name}}"><button class="btn sm">Retry</button></form></div>
+    {{- end}}
+    <dl class="kv">
+      <dt>S3 address</dt><dd class="row">{{if $.Endpoint}}{{template "copy" (dict "id" "bucket-url" "value" .URL)}}{{else}}{{template "noaddress"}}{{end}}</dd>
+      <dt>Files are in</dt><dd class="mono">{{.Path}}</dd>
+    </dl>
+    <div>
+      <div class="row"><span class="flabel">Who can use it</span><span class="lbl">{{count (len .Users) "user" "users"}}</span><a class="push" href="{{$.Path}}/spaces?edit={{.Space}}">Change the space's users</a></div>
+      {{- if .Users}}
+      <div class="mlist">
+        {{- $b := .Name}}{{range .Users}}<div class="mrow"><span class="grow strong">{{.}}</span><span class="lbl">{{count ($.BucketKeys . $b) "key reaches it" "keys reach it"}}</span></div>{{end}}
+      </div>
+      {{- end}}
+      <p class="fhint">Every user of the space {{.Space}} can use this bucket, with a key that reaches it. A key reads and writes every bucket of its user's spaces unless it is limited to some, or to read only.</p>
+    </div>
+    <div class="dangerzone"><span class="sub">Removing the bucket stops serving it. The folder and its files stay in the share.</span><a class="btn danger" href="{{$.Path}}/buckets?edit={{.Name}}&amp;remove={{.Name}}&amp;still=1">Remove bucket</a></div>
+  </div>
+  {{template "formfoot" (dict "close" $.Here "sec" "Close")}}
+</div></div>
+{{- end}}
+{{- with .Bucket (.Q.Get "remove")}}
+{{template "confirm" (dict "v" $ "action" "/buckets/remove" "field" "remove" "value" .Name "edit" ($.Q.Get "edit") "title" (printf "Remove the bucket %s?" .Name) "body" (printf "It stops being served over S3 at once, and clients that use it get errors. The folder %s and its files stay in the share. You can create the bucket again on the same folder." .Path) "note" "Keys are not changed." "keep" "Keep bucket" "del" "Remove bucket")}}
+{{- end}}{{end}}
+{{end}}
+
+{{define "newbucket"}}{{$sp := .Space (.Q.Get "space")}}
+<div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<form method="post" action="{{.Path}}/buckets">
+  <button class="vh" tabindex="-1" aria-hidden="true">Create bucket</button>
+  <input type="hidden" name="new" value="1">
+  {{template "panelhead" (dict "close" .Here "title" "Create bucket")}}
+  <div class="dlg-b">
+    {{template "ferr" .}}
+    <div class="fgroup">
+      <label class="flabel" for="name">Name</label>
+      <input class="field" id="name" name="name" value="{{.Q.Get "name"}}" placeholder="for example loki-chunks" autocomplete="off" aria-describedby="name-hint" data-bucketname autofocus>
+      <span class="fhint" id="name-hint">3 to 63 characters: lower-case letters, digits, hyphens and single dots.</span>
+      <span class="ferr" data-nameerr hidden>Use 3 to 63 lower-case letters, digits, hyphens and single dots, starting and ending with a letter or digit. Clients cannot reach a bucket with other characters.</span>
+    </div>
+    <div class="fgroup">
+      <label class="flabel" for="space">Space</label>
+      <div class="row">
+        <select class="field grow" id="space" name="space" data-submit="show-folders">
+          {{- range .State.Spaces}}<option{{if eq .Name ($.Q.Get "space")}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <button class="btn sm nojs" id="show-folders" name="still" value="1" formmethod="get" formaction="{{.Path}}/buckets">Show folders</button>
+      </div>
+    </div>
+    <div class="fgroup">
+      <label class="flabel" for="folder">Folder</label>
+      <select class="field wide" id="folder" name="folder" aria-describedby="folder-hint">
+        {{- range .Folders}}<option value="{{.}}"{{if eq . ($.Q.Get "folder")}} selected{{end}}>{{.}}</option>{{end}}
+        <option value="/new"{{if eq (.Q.Get "folder") "/new"}} selected{{end}}>A new folder, named after the bucket</option>
+      </select>
+      <span class="fhint" id="folder-hint">A free folder in the space, or a new one made there with the bucket's name. A new folder takes the share's permissions.</span>
+      {{with .FolderErr}}<p class="ferr">The folders cannot be listed: {{.}}</p>{{end}}
+    </div>
+    {{with $sp}}<p class="banner note"><span>Files will be in the folder you pick, in <span class="mono">{{.Path}}</span>. Every user of the space {{.Name}} can use the bucket.</span></p>{{end}}
+  </div>
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Create bucket")}}
+</form>
+</div></div>
+{{end}}
