@@ -37,13 +37,21 @@ under `throughput/` in the bucket. Where the server's CPU goes: `-pprof-listen`
 
 `qpkg/` is the package for the NAS. CI's `qpkg` job builds the binary into it, runs the service
 script against that binary (`sh test/qpkg/service_test.sh <binary>`, which needs `curl`,
-`openssl` and `python3`), and packs it with QNAP's QDK (`scripts/build-qpkg.sh`). A `.qpkg` is published only with a release:
-set `QPKG_VER` in `qpkg/qpkg.cfg` and, in the same PR, regenerate the App Center feed with
-`scripts/repo-xml.sh <QPKG_VER> > repository.xml` (CI fails if the two disagree). Merge, then right
-away push the tag `v<QPKG_VER>`, or make a release with that tag in GitHub: App Center offers the
-new version from `main` as soon as it merges, and `release.yml` attaches the package either way.
-A draft release starts nothing until it is published. A tag that does not match `QPKG_VER` fails the run, and so does one at a
-commit that is not on `main` or did not pass CI there.
+`openssl` and `python3`), and packs it with QNAP's QDK (`scripts/build-qpkg.sh`). A `.qpkg` is published only with a release,
+in two steps:
+
+1. Actions → **prepare release** → Run workflow, with a version or empty for the next patch. It
+   runs `scripts/prepare-release.sh` (sets `QPKG_VER`, regenerates `repository.xml`, dates the
+   CHANGELOG's `[Unreleased]` section) and pushes `release/v<version>`. Open its PR, fill in the
+   CHANGELOG if needed, and merge once CI passes. CI fails if `repository.xml` and `QPKG_VER`
+   disagree.
+2. Once CI on `main` passes, Actions → **release** → Run workflow on `main`. It creates the tag
+   `v<QPKG_VER>` and the release, with the package and `SHA256SUMS`. Do it right away: App Center
+   offers the new version from `main` as soon as the PR merges.
+
+Pushing the tag `v<QPKG_VER>`, or making a release with that tag in GitHub, also starts
+`release.yml`. A draft release starts nothing until it is published. Every way, a tag that does not
+match `QPKG_VER` fails the run, and so does a commit that is not on `main` or did not pass CI there.
 
 One test needs root, because only root can give a file to another user. It skips otherwise, and CI
 runs it under `sudo`:

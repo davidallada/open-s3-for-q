@@ -1,11 +1,13 @@
 name: release
 
-# Push a tag v<QPKG_VER> (for example v0.1.0), or make a release with that tag in GitHub (which
-# pushes the tag), to publish the package and its SHA256SUMS as assets of the GitHub Release.
-# This is the only place a .qpkg is kept.
+# Publishes the package and its SHA256SUMS as assets of the GitHub Release v<QPKG_VER>. Start it
+# with Actions → release → Run workflow on main, which also creates the tag; or push the tag
+# v<QPKG_VER> (for example v0.1.0); or make a release with that tag in GitHub (which pushes the
+# tag). This is the only place a .qpkg is kept.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions: {}
 
@@ -14,16 +16,28 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write # create the release, or add the package to one made by hand
+      contents: write # create the tag and the release, or add the package to one made by hand
       actions: read # find the CI run of the tagged commit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: the tag must name the version qpkg.cfg builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           v=$(sed -n 's/^QPKG_VER="\(.*\)"$/\1/p' qpkg/qpkg.cfg)
-          [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "tag $GITHUB_REF_NAME != v$v (qpkg/qpkg.cfg)"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "run it on main, not $GITHUB_REF"; exit 1; }
+            if gh api "repos/$REPO/git/ref/tags/v$v" > /dev/null 2>&1; then
+              echo "v$v is already released; set a new QPKG_VER first (prepare release workflow)"; exit 1
+            fi
+            echo "TAG=v$v" >> "$GITHUB_ENV"
+          else
+            [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "tag $GITHUB_REF_NAME != v$v (qpkg/qpkg.cfg)"; exit 1; }
+            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          fi
       # This job builds without testing, and a tag can be pushed, or a release made in GitHub, at
       # any commit. So publish only a commit that is on main and passed CI there.
       - name: the tagged commit must be on main and have passed CI there
@@ -52,9 +66,11 @@ jobs:
           (cd out && sha256sum ./*.qpkg > SHA256SUMS)
           # A release made by hand in GitHub is already there; it only lacks the package. Without
           # --clobber, a package that is already published is never replaced.
-          if gh release view "$GITHUB_REF_NAME" --repo "$REPO" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" --repo "$REPO" out/*.qpkg out/SHA256SUMS
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$REPO" out/*.qpkg out/SHA256SUMS
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$REPO" --title "$GITHUB_REF_NAME" --generate-notes \
+            # From Run workflow the tag does not exist yet: --target makes it at this commit, with the
+            # release, so a failed build leaves no tag behind.
+            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --title "$TAG" --generate-notes \
               out/*.qpkg out/SHA256SUMS
           fi

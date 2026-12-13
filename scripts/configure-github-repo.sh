@@ -180,7 +180,9 @@ JSON
 )
 upsert_ruleset "protect-main" "${PROTECT_MAIN_JSON}"
 
-# 4. Protect v* release tags: only Repository Admin (actor_id 5) can create, update, or delete.
+# 4. Protect v* release tags: only Repository Admin (actor_id 5) can create, update, or delete them,
+#    and the GitHub Actions app (id 15368: gh api /apps/github-actions) can create one, for the
+#    release workflow's Run workflow button.
 PROTECT_TAGS_JSON=$(cat <<'JSON'
 {
   "name": "protect-release-tags",
@@ -190,6 +192,11 @@ PROTECT_TAGS_JSON=$(cat <<'JSON'
     {
       "actor_id": 5,
       "actor_type": "RepositoryRole",
+      "bypass_mode": "always"
+    },
+    {
+      "actor_id": 15368,
+      "actor_type": "Integration",
       "bypass_mode": "always"
     }
   ],
