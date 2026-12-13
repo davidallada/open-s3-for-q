@@ -9,6 +9,12 @@ behavior.
 
 ## [0.5.2] - 2026-12-13
 
+### Added
+
+- An App Center repository feed: add
+  `https://raw.githubusercontent.com/davidallada/open-s3-for-q/main/repository.xml` in App
+  Center to install the app and get each release as an update.
+
 ### Fixed
 
 - A backup that was written but whose folder could not be synced afterwards is now reported by

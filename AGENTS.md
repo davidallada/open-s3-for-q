@@ -38,9 +38,11 @@ under `throughput/` in the bucket. Where the server's CPU goes: `-pprof-listen`
 `qpkg/` is the package for the NAS. CI's `qpkg` job builds the binary into it, runs the service
 script against that binary (`sh test/qpkg/service_test.sh <binary>`, which needs `curl`,
 `openssl` and `python3`), and packs it with QNAP's QDK (`scripts/build-qpkg.sh`). A `.qpkg` is published only with a release:
-set `QPKG_VER` in `qpkg/qpkg.cfg`, merge, and push the tag `v<QPKG_VER>`, or make a release with
-that tag in GitHub; `release.yml` attaches the package either way. A draft release starts nothing
-until it is published. A tag that does not match `QPKG_VER` fails the run, and so does one at a
+set `QPKG_VER` in `qpkg/qpkg.cfg` and, in the same PR, regenerate the App Center feed with
+`scripts/repo-xml.sh <QPKG_VER> > repository.xml` (CI fails if the two disagree). Merge, then right
+away push the tag `v<QPKG_VER>`, or make a release with that tag in GitHub: App Center offers the
+new version from `main` as soon as it merges, and `release.yml` attaches the package either way.
+A draft release starts nothing until it is published. A tag that does not match `QPKG_VER` fails the run, and so does one at a
 commit that is not on `main` or did not pass CI there.
 
 One test needs root, because only root can give a file to another user. It skips otherwise, and CI

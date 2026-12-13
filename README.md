@@ -20,12 +20,20 @@ addressing.
 
 ## Install
 
-1. Download the `.qpkg` from the latest
-   [release](https://github.com/davidallada/open-s3-for-q/releases), and check it against the
-   release's `SHA256SUMS`.
-2. The package is not signed. In App Center, allow apps without a valid digital signature,
-   then install the `.qpkg` by hand and pick the volume for the app's state (keys, settings and
-   the TLS certificate).
+The package is not signed. First, in App Center, open **Settings** and on **General** turn on
+**Allow installation and execution of applications without a digital signature**. Then install
+it one of two ways.
+
+**From App Center, with updates:** on **App Repository**, click **Add**, name it
+`Open S3 for Q` and enter the URL
+`https://raw.githubusercontent.com/davidallada/open-s3-for-q/main/repository.xml`. Install
+**Open S3 for Q** from it, and App Center offers each new release as an update.
+
+**By hand:** download the `.qpkg` from the latest
+[release](https://github.com/davidallada/open-s3-for-q/releases), check it against the release's
+`SHA256SUMS`, and install it with **Install Manually** in App Center.
+
+Either way, pick the volume for the app's state (keys, settings and the TLS certificate).
 
 Uninstall keeps the state (keys and settings) and never touches a share. Its event in the NAS log
 says where the state is and how to delete it.
