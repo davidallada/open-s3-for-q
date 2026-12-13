@@ -1,6 +1,7 @@
 #!/bin/sh
 # Make the edits of a release PR, from the repository root:
 #   scripts/prepare-release.sh [VERSION]
+# VERSION is X.Y.Z, with or without a leading v.
 # Without VERSION, the patch number of QPKG_VER goes up by one. It sets QPKG_VER in
 # qpkg/qpkg.cfg, regenerates repository.xml for it, and turns CHANGELOG.md's [Unreleased]
 # section into the new version's, dated today (UTC). It prints the version.
@@ -8,6 +9,7 @@ set -eu
 
 current=$(sed -n 's/^QPKG_VER="\(.*\)"$/\1/p' qpkg/qpkg.cfg)
 version=${1:-}
+version=${version#v}  # v1.2.3 is taken as 1.2.3
 if [ -z "$version" ]; then
     version=$(echo "$current" | awk -F. '{ printf "%d.%d.%d", $1, $2, $3 + 1 }')
 fi
