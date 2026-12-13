@@ -180,9 +180,11 @@ JSON
 )
 upsert_ruleset "protect-main" "${PROTECT_MAIN_JSON}"
 
-# 4. Protect v* release tags: only Repository Admin (actor_id 5) can create, update, or delete them,
-#    and the GitHub Actions app (id 15368: gh api /apps/github-actions) can create one, for the
-#    release workflow's Run workflow button.
+# 4. Protect v* release tags: once made, only Repository Admin (actor_id 5) can move or delete
+#    one. Creation is open to anyone with write access, so the release workflow's Run workflow
+#    button can make the tag with its own token (GitHub refuses the GitHub Actions app as a bypass
+#    actor, HTTP 422); release.yml still publishes only v<QPKG_VER> at a commit on main that passed
+#    CI.
 PROTECT_TAGS_JSON=$(cat <<'JSON'
 {
   "name": "protect-release-tags",
@@ -193,11 +195,6 @@ PROTECT_TAGS_JSON=$(cat <<'JSON'
       "actor_id": 5,
       "actor_type": "RepositoryRole",
       "bypass_mode": "always"
-    },
-    {
-      "actor_id": 15368,
-      "actor_type": "Integration",
-      "bypass_mode": "always"
     }
   ],
   "conditions": {
@@ -207,7 +204,6 @@ PROTECT_TAGS_JSON=$(cat <<'JSON'
     }
   },
   "rules": [
-    { "type": "creation" },
     { "type": "update" },
     { "type": "deletion" }
   ]
