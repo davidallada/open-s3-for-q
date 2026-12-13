@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version X.Y.Z (empty for the next patch version)
+        description: "Leave empty for the next patch version, or give one: 1.2.3 or v1.2.3."
         required: false
         default: ''
 
