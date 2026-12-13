@@ -31,7 +31,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             [ "$GITHUB_REF" = refs/heads/main ] || { echo "run it on main, not $GITHUB_REF"; exit 1; }
             if gh api "repos/$REPO/git/ref/tags/v$v" > /dev/null 2>&1; then
-              echo "v$v is already released; set a new QPKG_VER first (prepare release workflow)"; exit 1
+              echo "::error::v$v is already released. Merge the release/v... PR that prepare release opened, wait for CI on main, then run release again"; exit 1
             fi
             echo "TAG=v$v" >> "$GITHUB_ENV"
           else
