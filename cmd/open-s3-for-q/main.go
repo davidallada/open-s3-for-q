@@ -284,6 +284,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		// Off by default, which answers every request with Connection: close; it clears fiber's
 		// DisableKeepalive (s3api/server.go:148).
 		KeepAlive: true,
+		// Each TLS object download is copied through one buffer of this size for the lifetime of
+		// the request, so it is size times the concurrent downloads. Upstream's default is now
+		// 1 MiB (utils.DefaultTLSBodyBufferSize); 256 KiB was the size we measured on the NAS
+		// and it keeps the memory per download a quarter of the default.
+		TLSBodyBufferSize: 256 << 10,
 	}
 	be := gw.Backend()
 	runCtx, stopRun := context.WithCancelCause(ctx)

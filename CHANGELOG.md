@@ -7,6 +7,14 @@ behavior.
 
 ## [Unreleased]
 
+### Changed
+
+- Bump embedded versitygw to `v1.12.1-0.20261216214628-dc39607ff57e` (main). This picks up the
+  upstream pull requests we merged — accelerated CRC64NVME checksums (#2724) and the TLS
+  response-body write buffer (#2727) — and their follow-up (#2777), which makes that buffer
+  size configurable. Its default is now 1 MiB; we keep 256 KiB per download to hold the
+  memory profile we measured on the NAS.
+
 ## [0.5.3] - 2026-12-13
 
 ## [0.5.2] - 2026-12-13
