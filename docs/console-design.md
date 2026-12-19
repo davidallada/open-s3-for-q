@@ -19,7 +19,7 @@ means `internal/admin/static/console.js`.
 - The look is "Cobalt & Slate": slate surfaces in steps, cobalt for actions and links, mint for healthy,
   amber for a risk, coral for broken. Mulish for headings, Instrument Sans for text, Source Code Pro for
   addresses, keys and times, each a variable font from google/fonts in `static/fonts`, with its license
-  beside it. Keep the storage map.
+  beside it; Mulish and Instrument Sans are cut to the weights the CSS uses and Latin-1. Keep the storage map.
 
 ## Containers: the rule
 
@@ -67,7 +67,7 @@ How both work without the script:
   (after Create key, and after Show secret), Create key after Add NAS user with "first key" (its redirect adds `still=1`),
   Create key opened from a user's panel, the user's panel after New key's Done, and after Revoke key.
 - **The script adds** Escape, which follows the close link of the container on top: on a
-  confirm over a panel it is Keep, so the confirm closes and the panel stays, without sliding. It
+  confirm over a panel it is Keep, so the confirm closes and the panel stays, without animating. It
   also adds the fade-out (`--t-out`) before a panel's close link is followed, not with reduced
   motion. Nothing else depends on it.
 
@@ -89,7 +89,7 @@ to fold into one.
 | Pick list | Choose one or many from a long list, with a filter | Panel pickers of 6 or more options. Fewer: plain check boxes or a select | legend, filter, count, `.opt` rows | radio, check box, two columns | `.list`, `.opt` | exists |
 | Member list | Add and remove members, and show what saving will do; or, read-only, one row per item with a select | A space's users; a key's level per bucket (`accessfields`, T/users.html: each bucket's row has a select of No access, Read and write, Read only) | `.mrow` rows with Remove, Undo, Add; consequence banner | n/a | `.mlist`, `.mrow` | exists; its read-only use in the bucket panel (T/buckets.html) is to move to Key-value or a plain list |
 | Data table | Lists items; the name opens the item | Every list page; a panel's sub-list as `.tbl` alone (a user's keys) | search, `.tbl`, pager | n/a | `.tblwrap`, `.tbl`, `{{define "pager"}}` | exists; the user panel's key list (T/users.html) is a `.tbl` without search or pager, two lines a row (label over access key, last used over created) so it fits the 720 px panel; a third line under the access key says what the key may do where (`access`); its actions are Access (a link to the key's Access panel), Show secret (a `btn sm` in a POST form: the secret is never the answer to a GET), Turn off or Turn on (a `btn sm` in a POST form) and Revoke key |
-| State badge | One word for a state, one color for its severity | States only. Never a label like "Warning" | word | `ok`, `warn`, `bad`, neutral (no modifier, on `--mute-bg`/`--mute-tx`) | `.badge` | exists; the plain `.badge` has the neutral colors, for a space panel's "Will be removed" and "New" |
+| State badge | One word for a state, one color for its severity | States only. Never a label like "Warning" | word | `ok`, `warn`, `bad`, neutral (no modifier, on `--mute-bg`/`--mut`) | `.badge` | exists; the plain `.badge` has the neutral colors, for a space panel's "Will be removed" and "New" |
 | Banner | A message inside a page or a panel | `note`: a fact. `warn`: a risk. `bad`: broken now, or a refused action with no field | optional icon, text, optional action | `note`, `warn`, `bad` | `.banner` | classes exist; not a partial: a partial cannot take markup, and most banners hold some (an icon, a `mono` span, a form, a loop over keys); the confirm banners are in `confirm`. One text-only `bad` banner is a partial, `noaddress` (T/layout.html): in place of every S3 address when the NAS's own address is not found (`endpoints`, the bucket panel, the new key's snippets) |
 | Toast | The result of a change | After every POST that changes state. Its verb is the button's verb | text, Dismiss link | n/a | `.toast` in T/layout.html, messages in `results` (`internal/admin/console.go`) | exists |
 | Empty state | Says what goes here and the next step | An empty table, and an empty card on Overview | title without a period, one sentence, at most one primary | table, card | `.empty`, `{{define "empty"}}` | the table shape is `empty` (T/layout.html), used by Users, Spaces, Buckets, Activity and the user panel's keys (with no primary: Create key is just above it); the card shape (T/overview.html) has one caller and stays inline |
@@ -215,7 +215,6 @@ moves it onto a scale after a look in the dev server.
 | `--r-sm` | 4px |
 | `--r-md` | 6px |
 | `--r-lg` | 8px |
-| `--r-xl` | 12px |
 | `--shadow-lg` | `0 24px 60px rgba(0,0,0,.35)` |
 | `--shadow-md` | `0 12px 30px rgba(0,0,0,.35)` |
 | `--t-state` | `.1s ease-out`: hover and press |

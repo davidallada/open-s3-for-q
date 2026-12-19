@@ -136,7 +136,7 @@
     if (!panel || still || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     panel.classList.add('out');
-    setTimeout(function () { location.href = link.href; }, 150);
+    setTimeout(function () { location.href = link.href; }, 150); // --t-out in console.css
   });
 
   // Escape closes the container on top: a confirm over a panel goes back to the panel.

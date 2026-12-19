@@ -1,15 +1,18 @@
 /* The admin console, "Cobalt & Slate". Dark by default; the light theme follows the system's choice. */
 /* Mulish for headings, Instrument Sans for text, Source Code Pro for addresses, keys and times: the
-   variable fonts from google/fonts, unchanged but for the woff2 encoding (each family's *-OFL.txt). */
-@font-face{font-family:"Mulish";font-weight:200 1000;font-display:swap;src:url("fonts/Mulish-Variable.woff2") format("woff2")}
-@font-face{font-family:"Instrument Sans";font-weight:400 700;font-display:swap;src:url("fonts/InstrumentSans-Variable.woff2") format("woff2")}
+   variable fonts from google/fonts (each family's *-OFL.txt). Mulish and Instrument Sans are cut to the
+   weights used here and Latin-1; Source Code Pro is whole, as its license reserves the name "Source". */
+@font-face{font-family:"Mulish";font-weight:600 700;font-display:swap;src:url("fonts/Mulish-Variable.woff2") format("woff2")}
+@font-face{font-family:"Instrument Sans";font-weight:400 600;font-display:swap;src:url("fonts/InstrumentSans-Variable.woff2") format("woff2")}
 @font-face{font-family:"Source Code Pro";font-weight:200 900;font-display:swap;src:url("fonts/SourceCodePro-Variable.woff2") format("woff2")}
-:root{color-scheme:dark;--bg:#0F141C;--side:#090E16;--panel:#171C24;--inset:#090E16;--rule:#424754;--rule2:#2A2F38;--rule3:#424754;--tx:#DEE2EE;--mut:#C2C6D6;--acc:#ADC6FF;--ok:#45DFA4;--ok-bg:#0E3527;--warn:#FFB786;--warn-bg:#3A2412;--bad:#FFB4AB;--bad-bg:#3D1614;--mute-bg:#252A33;--mute-tx:#C2C6D6;--code-bg:#090E16;--code-tx:#DEE2EE;--pri-bg:#4D8EFF;--pri-tx:#001C46;--del-bg:#93000A;--del-tx:#FFDAD6;--hover:#1B2028;--sel:#252A33;--hi:#30353E;--scrim:rgba(9,14,22,.75);--head:"Mulish",system-ui,sans-serif;--sans:"Instrument Sans",system-ui,sans-serif;--mono:"Source Code Pro",ui-monospace,monospace}
-@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#F6F8FC;--side:#ECEFF5;--panel:#FFFFFF;--inset:#F1F3F8;--rule:#C6CBD7;--rule2:#E1E5EC;--rule3:#B4BAC7;--tx:#171C24;--mut:#424754;--acc:#005AC2;--ok:#006C4A;--ok-bg:#D3F5E6;--warn:#8A4A00;--warn-bg:#FFE6D2;--bad:#BA1A1A;--bad-bg:#FFDAD6;--mute-bg:#E6E9F0;--mute-tx:#424754;--code-bg:#171C24;--code-tx:#DEE2EE;--pri-bg:#005AC2;--pri-tx:#FFFFFF;--del-bg:#BA1A1A;--del-tx:#FFFFFF;--hover:#EEF1F6;--sel:#E4E8F0;--hi:#D9DEE8;--scrim:rgba(15,20,28,.45)}}
-:root{--fs-1:12px;--fs-2:13px;--fs-3:14px;--fs-4:16px;--fs-5:18px;--fs-6:24px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--r-sm:4px;--r-md:6px;--r-lg:8px;--r-xl:12px;--shadow-md:0 12px 30px rgba(0,0,0,.35);--shadow-lg:0 24px 60px rgba(0,0,0,.35);--t-state:.1s ease-out;--t-in:.2s cubic-bezier(.2,0,0,1);--t-out:.15s cubic-bezier(.3,0,1,1)}
+:root{color-scheme:dark;--bg:#0F141C;--side:#090E16;--panel:#171C24;--inset:#090E16;--rule:#424754;--rule2:#2A2F38;--rule3:#424754;--tx:#DEE2EE;--mut:#C2C6D6;--acc:#ADC6FF;--ok:#45DFA4;--ok-bg:#0E3527;--warn:#FFB786;--warn-bg:#3A2412;--bad:#FFB4AB;--bad-bg:#3D1614;--mute-bg:#252A33;--code-bg:#090E16;--code-tx:#DEE2EE;--pri-bg:#4D8EFF;--pri-tx:#001C46;--del-bg:#93000A;--del-tx:#FFDAD6;--hover:#1B2028;--sel:#252A33;--hi:#30353E;--scrim:rgba(9,14,22,.75);--head:"Mulish",system-ui,sans-serif;--sans:"Instrument Sans",system-ui,sans-serif;--mono:"Source Code Pro",ui-monospace,monospace}
+@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#F6F8FC;--side:#ECEFF5;--panel:#FFFFFF;--inset:#F1F3F8;--rule:#C6CBD7;--rule2:#E1E5EC;--rule3:#B4BAC7;--tx:#171C24;--mut:#424754;--acc:#005AC2;--ok:#006C4A;--ok-bg:#D3F5E6;--warn:#8A4A00;--warn-bg:#FFE6D2;--bad:#BA1A1A;--bad-bg:#FFDAD6;--mute-bg:#E6E9F0;--code-bg:#171C24;--code-tx:#DEE2EE;--pri-bg:#005AC2;--pri-tx:#FFFFFF;--del-bg:#BA1A1A;--del-tx:#FFFFFF;--hover:#EEF1F6;--sel:#E4E8F0;--hi:#D9DEE8;--scrim:rgba(15,20,28,.45)}}
+:root{--fs-1:12px;--fs-2:13px;--fs-3:14px;--fs-4:16px;--fs-5:18px;--fs-6:24px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--r-sm:4px;--r-md:6px;--r-lg:8px;--shadow-md:0 12px 30px rgba(0,0,0,.35);--shadow-lg:0 24px 60px rgba(0,0,0,.35);--t-state:.1s ease-out;--t-in:.2s cubic-bezier(.2,0,0,1);--t-out:.15s cubic-bezier(.3,0,1,1)}
 
 body{margin:0;background:var(--bg);color:var(--tx);font:400 var(--fs-3)/1.45 var(--sans);font-variant-numeric:tabular-nums}
-a{color:var(--acc);text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:2px}a:hover{color:var(--tx)}
+a{color:var(--acc);text-decoration:none;text-underline-offset:2px}a:hover{text-decoration:underline}
+/* An item's name opens it, and reads as the name, not as a link. */
+.tbl .name a,a.strong{color:var(--tx)}
 p{margin:0}
 button,input,select{font:inherit;color:inherit}
 fieldset{margin:0;padding:0;border:0;min-width:0}
@@ -25,15 +28,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .app{display:flex;flex-wrap:wrap;min-height:100vh}
 .side{flex:1 1 232px;max-width:100%;box-sizing:border-box;padding:var(--sp-4) var(--sp-3);background:var(--side);border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:var(--sp-1)}
 .brand{display:flex;align-items:center;gap:10px;padding:0 var(--sp-2) var(--sp-4)}
-.brand svg{fill:none;stroke:var(--acc);stroke-width:2}.brand .fill{fill:var(--acc);stroke:none}
+.brand svg{width:20px;height:20px;padding:var(--sp-2);background:var(--sel);border:1px solid var(--rule);border-radius:var(--r-md);fill:none;stroke:var(--acc);stroke-width:2}.brand .fill{fill:var(--acc);stroke:none}
 .brandname{font:700 var(--fs-4) var(--head);letter-spacing:-.1px}
 .status{display:flex;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-3);padding:var(--sp-2) var(--sp-3);background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-md);font-size:var(--fs-2);font-weight:600}
 .dot{width:8px;height:8px;border-radius:4px;flex:none;background:var(--ok);box-shadow:0 0 0 3px var(--ok-bg)}
 .dot.warn{background:var(--warn);box-shadow:0 0 0 3px var(--warn-bg)}
 /* Beside the content the nav stays in view while the page scrolls; wrapped above it (narrow) it scrolls away. */
 @media (min-width:800px){.side{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto}}
-.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:var(--sp-6) var(--sp-6) 40px}
-.col{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:var(--sp-5)}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:var(--sp-4) var(--sp-4) 40px}
+.col{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:var(--sp-4)}
 .nav{display:flex;align-items:center;gap:10px;min-height:36px;box-sizing:border-box;padding:0 var(--sp-3);border:1px solid transparent;border-radius:var(--r-md);color:var(--mut);font-weight:500;text-decoration:none;transition:background var(--t-state),color var(--t-state)}
 .nav svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .nav:hover{background:var(--hover);color:var(--tx)}
@@ -57,10 +60,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .h1{font:700 var(--fs-6)/1.33 var(--head);letter-spacing:-.25px}
 .h2{font:600 var(--fs-5)/1.44 var(--head);letter-spacing:-.1px}
 .sub{color:var(--mut);max-width:78ch}
-.head .sub{margin-top:4px;text-wrap:pretty}
+/* The title and its intro share a line when there is room. */
+.head>.grow{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-3)}
+.head .sub{text-wrap:pretty}
 .lbl{color:var(--mut);font-size:var(--fs-2)}
-.mono{font-family:var(--mono);font-size:var(--fs-2);font-weight:500;overflow-wrap:anywhere}
-.code{padding:6px 10px;background:var(--inset);border:1px solid var(--rule);border-radius:var(--r-md);overflow-wrap:anywhere}
+.mono{font-family:var(--mono);font-size:var(--fs-1);overflow-wrap:anywhere}
+.tbl .mono{color:var(--mut)}
+.code{font-size:var(--fs-2);font-weight:500;padding:6px 10px;background:var(--inset);border:1px solid var(--rule);border-radius:var(--r-md);overflow-wrap:anywhere}
 .pre{margin:0;padding:var(--sp-3);background:var(--code-bg);color:var(--code-tx);border:1px solid var(--rule);border-radius:var(--r-md);white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Controls */
@@ -116,14 +122,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 
 /* Cards, banners, steps */
 .card{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg)}
-.card>.tblwrap{border-top-color:var(--rule)}
 .cardh{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--rule)}
-.attn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--rule2)}
+.attn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);padding:var(--sp-2) var(--sp-4);border-bottom:1px solid var(--rule2)}
 .attn:last-child{border-bottom:0}
 .attn .text{flex:1 1 320px}
 .banner{display:flex;align-items:center;gap:10px;padding:10px var(--sp-3);border:1px solid transparent;border-radius:var(--r-md);font-size:var(--fs-2)}
-.banner.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--warn)}
-.banner.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 35%,transparent);color:var(--bad)}
+.banner.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
+.banner.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent);color:var(--bad)}
 .banner.note{background:var(--inset);border:1px solid var(--rule);color:var(--tx)}
 .banner svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dlg-h .banner{margin-top:12px}
@@ -135,10 +140,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:var(--sp-5);align-items:start}
 .split>div{display:flex;flex-direction:column;gap:var(--sp-5);min-width:0}
 /* How full a filesystem is. A meter, as the policy forbids the inline style a width would need. */
-meter{appearance:none;flex:1 1 100%;height:6px;border:0;border-radius:3px;background:var(--sel)}
-meter::-webkit-meter-bar{height:6px;border:0;border-radius:3px;background:var(--sel)}
-meter::-webkit-meter-optimum-value{border-radius:3px;background:var(--pri-bg)}
-meter::-moz-meter-bar{border-radius:3px;background:var(--pri-bg)}
+meter{appearance:none;flex:1 1 100%;height:6px;border:0;border-radius:var(--r-sm);background:var(--sel)}
+meter::-webkit-meter-bar{height:6px;border:0;border-radius:var(--r-sm);background:var(--sel)}
+meter::-webkit-meter-optimum-value{border-radius:var(--r-sm);background:var(--pri-bg)}
+meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 .facts{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-5);font-size:var(--fs-2);color:var(--mut)}
 .facts strong{font-weight:600;color:var(--tx)}
 .kv{display:grid;grid-template-columns:90px minmax(0,1fr);gap:var(--sp-2) var(--sp-3);align-items:center;margin:0}
@@ -160,13 +165,14 @@ meter::-moz-meter-bar{border-radius:3px;background:var(--pri-bg)}
 .tbl th.grow{width:auto;min-width:140px}
 .tbl th,.tbl td{box-sizing:border-box}
 .tbl th{text-align:left;font-weight:600;font-size:var(--fs-1);letter-spacing:.4px;text-transform:uppercase;color:var(--mut);background:var(--hover);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--rule);white-space:nowrap}
-.tbl td{padding:6px var(--sp-3);height:40px;border-bottom:1px solid var(--rule2);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl td{padding:6px var(--sp-3);height:36px;border-bottom:1px solid var(--rule2);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tbl tbody tr{transition:background var(--t-state)}
 .tbl tbody tr:hover{background:var(--hover)}
 .tbl tbody:last-child tr:last-child td{border-bottom:0}
 .tbl .num{text-align:right;font-variant-numeric:tabular-nums}
 .tbl td.act{text-align:right;overflow:visible}
 .tbl td.act>*+*{margin-left:6px}
+.tbl a.btn:not(.danger){color:var(--acc)}
 .tbl td.wrap{white-space:normal;overflow-wrap:anywhere}
 /* In a narrow window Spaces' headers take two lines and its wrapping columns get narrower, so it needs no sideways scroll. */
 @media (max-width:1000px){.tbl.spaces th.num{white-space:normal}.tbl.spaces th.grow{min-width:110px}}
@@ -174,7 +180,7 @@ meter::-moz-meter-bar{border-radius:3px;background:var(--pri-bg)}
 .tbl .name{font-weight:600}
 .tbl form{display:inline}
 .foot{display:flex;align-items:center;gap:var(--sp-2);padding:6px var(--sp-3);border-top:1px solid var(--rule);font-size:var(--fs-2);color:var(--mut)}
-.badge{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;min-height:22px;padding:0 var(--sp-2);border:1px solid var(--rule);border-radius:var(--r-sm);font-size:var(--fs-1);font-weight:600;letter-spacing:.2px;white-space:nowrap;background:var(--mute-bg);color:var(--mute-tx)}
+.badge{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;min-height:22px;padding:0 var(--sp-2);border:1px solid var(--rule);border-radius:var(--r-sm);font-size:var(--fs-1);font-weight:600;letter-spacing:.2px;white-space:nowrap;background:var(--mute-bg);color:var(--mut)}
 .badge.ok::before,.badge.warn::before,.badge.bad::before{content:"";width:6px;height:6px;border-radius:3px;flex:none;background:currentColor}
 .badge.ok{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent);color:var(--ok)}
 .badge.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
@@ -183,8 +189,7 @@ meter::-moz-meter-bar{border-radius:3px;background:var(--pri-bg)}
 
 /* Panels and dialogs */
 /* Both are centered: a panel is a wide modal whose body scrolls, a confirm a narrow one. */
-.scrim{position:fixed;inset:0;z-index:5;background:var(--scrim);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:flex-start;padding:64px var(--sp-4);box-sizing:border-box;overflow:auto}
-.scrim.panel{align-items:center;padding:var(--sp-6) var(--sp-4);overflow:hidden}
+.scrim{position:fixed;inset:0;z-index:5;background:var(--scrim);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:center;padding:var(--sp-6) var(--sp-4);box-sizing:border-box;overflow:auto}
 .dlg{width:100%;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
 .dlg.narrow{max-width:480px}
 .dlg>form{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -192,12 +197,10 @@ meter::-moz-meter-bar{border-radius:3px;background:var(--pri-bg)}
 .panel .dlg{max-width:720px;max-height:100%}
 /* Pick lists share the modal's height, so a modal with them takes all the height it may. */
 .panel .dlg:has(.fill){height:100%}
-.dlg-h{padding:var(--sp-4) var(--sp-5) 14px;border-bottom:1px solid var(--rule)}
+.dlg-h{display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-4) var(--sp-5) 14px;border-bottom:1px solid var(--rule)}
 .dlg-h .sub{margin-top:4px}
-.panel .dlg-h{display:flex;align-items:flex-start;gap:var(--sp-2)}
-.dlg-b{padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:14px}
-.panel .dlg-b{flex:1;overflow-y:auto;min-height:0}
-.dlg-f{padding:var(--sp-3) var(--sp-5);border-top:1px solid var(--rule);background:var(--hover);border-radius:0 0 var(--r-lg) var(--r-lg);display:flex;justify-content:flex-end;gap:var(--sp-2)}
+.dlg-b{padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:14px;flex:1;overflow-y:auto;min-height:0}
+.dlg-f{padding:var(--sp-3) var(--sp-5);border-top:1px solid var(--rule);display:flex;justify-content:flex-end;gap:var(--sp-2)}
 .dlg-h .iconbtn{margin:-2px -8px 0 0}
 .fill{display:flex;flex-direction:column;min-height:0}
 /* Down to a window 620 px high the lists share the panel's height, and the panel does not scroll. */
@@ -214,8 +217,8 @@ meter::-moz-meter-bar{border-radius:3px;background:var(--pri-bg)}
 .panel.still,.panel.still .dlg{animation:none}
 .panel.out{animation:scrimout var(--t-out) forwards}
 .panel.out .dlg{animation:panelout var(--t-out) forwards}
-@keyframes panelin{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
-@keyframes panelout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes panelin{from{opacity:0;transform:translateY(var(--sp-2)) scale(.98)}to{opacity:1;transform:none}}
+@keyframes panelout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(var(--sp-2)) scale(.98)}}
 @keyframes scrimin{from{background:transparent}to{background:var(--scrim)}}
 @keyframes scrimout{from{background:var(--scrim)}to{background:transparent}}
 @media (prefers-reduced-motion: reduce){.panel,.panel .dlg,.panel.out,.panel.out .dlg{animation-duration:.01s}}
