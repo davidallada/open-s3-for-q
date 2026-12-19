@@ -63,7 +63,7 @@
 <div class="card">
   <div class="cardh row"><h2 class="h2">Recent activity</h2><a class="push" href="{{.Path}}/activity">All activity</a></div>
   {{- range $i, $e := .Activity}}{{if lt $i 10}}
-  <div class="attn"><span class="lbl">{{$e.Time.Local.Format "2006-01-02 15:04:05 MST"}}</span><div class="text">{{$e.Text}}</div></div>
+  <div class="attn"><span class="mono lbl">{{$e.Time.Local.Format "2006-01-02 15:04:05 MST"}}</span><div class="text">{{$e.Text}}</div></div>
   {{- end}}{{else}}
   <div class="attn"><div class="text sub">Nothing has happened yet.</div></div>
   {{- end}}

@@ -1,6 +1,8 @@
 {{define "users"}}
-{{template "pagehead" (dict "title" "Users and keys" "sub" "An S3 identity is a NAS user. A key stops working when its user is deleted on the NAS." "search" "users" "pri" "Add NAS user" "href" (print .Path "/users?add=1"))}}
+{{template "pagehead" (dict "title" "Users and keys" "sub" "An S3 identity is a NAS user. A key stops working when its user is deleted on the NAS." "pri" "Add NAS user" "href" (print .Path "/users?add=1") "icon" "person-add")}}
 {{- if .Users}}
+<div class="card">
+{{template "cardhead" (dict "label" (count (len .Users) "NAS user" "NAS users") "search" "users")}}
 <div class="tblwrap">
 <table class="tbl users" id="users-table" data-pages>
   <thead><tr><th>NAS user</th><th>State</th><th class="grow">Spaces</th><th class="num">Keys</th><th class="num">Actions</th></tr></thead>
@@ -17,6 +19,7 @@
   </tbody>
 </table>
 {{template "pager"}}
+</div>
 </div>
 {{- else}}
 {{if .State.Spaces}}{{template "empty" (dict "title" "No users yet" "sub" "A NAS user appears here when it is put on a space's list. Add one, then create its key." "pri" "Add NAS user" "href" (print .Path "/users?add=1"))}}
@@ -185,7 +188,7 @@
   <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">Secret of the key {{$name}}</h2><p class="sub">A key of {{.User}}. Each time a secret is shown, Activity records it.</p></div></div>
   {{- else}}
   <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">New key for {{.User}}</h2>
-    <p class="banner warn">{{template "warnicon"}}<span>Save the secret now. Later it can be shown again from the user's panel, and each time Activity records it.</span></p></div></div>
+    <p class="banner warn">{{template "sym" "warning"}}<span>Save the secret now. Later it can be shown again from the user's panel, and each time Activity records it.</span></p></div></div>
   {{- end}}
   <div class="dlg-b">
     <div><div class="flabel">Access key</div><div class="row">{{template "copy" (dict "id" "access-key" "value" .AccessKey)}}</div></div>

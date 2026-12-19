@@ -12,6 +12,7 @@ CGO_ENABLED=0 go run ./scripts/third-party-notices ./cmd/open-s3-for-q \
     'Mulish (internal/admin/static/fonts), SIL Open Font License 1.1' internal/admin/static/fonts/Mulish-OFL.txt \
     'Instrument Sans (internal/admin/static/fonts), SIL Open Font License 1.1' internal/admin/static/fonts/InstrumentSans-OFL.txt \
     'Source Code Pro (internal/admin/static/fonts), SIL Open Font License 1.1' internal/admin/static/fonts/SourceCodePro-OFL.txt \
+    'Material Symbols (internal/admin/templates/icons.html), Apache License 2.0' internal/admin/templates/MaterialSymbols-LICENSE.txt \
     >qpkg/shared/THIRD_PARTY_NOTICES
 cp LICENSE NOTICE qpkg/shared/
 

@@ -12,6 +12,8 @@ behavior.
 - The console has a new look: slate surfaces, cobalt actions, and the Mulish, Instrument Sans and
   Source Code Pro fonts in place of IBM Plex. Panels open as wide modals in the middle of the window
   instead of sliding in from the right. Every page, form and link works as before.
+- Lists sit in cards with their count and search, icons come from Material Symbols, and a
+  confirm shows what stops in a red banner. The bucket list shows each folder under its bucket's name.
 
 ## [0.5.5] - 2026-12-19
 
