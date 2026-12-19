@@ -188,9 +188,10 @@ meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 .nfs{margin-top:4px}
 
 /* Panels and dialogs */
-/* Both are centered: a panel is a wide modal whose body scrolls, a confirm a narrow one. */
-.scrim{position:fixed;inset:0;z-index:5;background:var(--scrim);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:center;padding:var(--sp-6) var(--sp-4);box-sizing:border-box;overflow:auto}
-.dlg{width:100%;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
+/* Both are centered: a panel is a wide modal whose body scrolls, a confirm a narrow one. Auto margins center
+   a dialog that fits; one taller than the window starts at the top, where the scrim can scroll to all of it. */
+.scrim{position:fixed;inset:0;z-index:5;background:var(--scrim);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:flex-start;padding:var(--sp-6) var(--sp-4);box-sizing:border-box;overflow:auto}
+.dlg{width:100%;margin-block:auto;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
 .dlg.narrow{max-width:480px}
 .dlg>form{display:flex;flex-direction:column;min-height:0;flex:1}
 /* Wide enough for a key row of the user panel: the key, when it was used, and four buttons. */
