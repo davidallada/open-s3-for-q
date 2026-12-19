@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,11 +58,20 @@ func TestAbandonedUploadIsAborted(t *testing.T) {
 	if got := openUploads(t, client, "bucket1"); !slices.Equal(got, []string{"young"}) {
 		t.Errorf("uploads after the sweep = %q, want only the young one", got)
 	}
-	status, scrape := httpGet(t, gw.listen["-metrics-listen"], "/metrics")
-	if status != http.StatusOK {
-		t.Fatalf("GET /metrics = %d", status)
-	}
-	wantLines(t, scrape, "os3q_s3_abandoned_uploads_aborted_total 1")
+	// The sweep adds the count after AbortAbandoned returns, so the upload can be gone from
+	// the listing before the counter moves: wait for the counted line, as for the abort.
+	var scrape string
+	eventually(t, "the abort counted", func() error {
+		var status int
+		status, scrape = httpGet(t, gw.listen["-metrics-listen"], "/metrics")
+		if status != http.StatusOK {
+			return fmt.Errorf("GET /metrics = %d", status)
+		}
+		if !strings.Contains("\n"+scrape, "\nos3q_s3_abandoned_uploads_aborted_total 1\n") {
+			return fmt.Errorf("no line os3q_s3_abandoned_uploads_aborted_total 1 in /metrics yet")
+		}
+		return nil
+	})
 }
 
 // With -abort-uploads-after 0 no upload is aborted, however old.
