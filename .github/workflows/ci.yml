@@ -95,6 +95,7 @@ jobs:
           for font in Mulish 'Instrument Sans' 'Source Code Pro'; do
             grep -q "^$font (internal/admin/static/fonts), SIL Open Font License 1.1\$" qpkg/shared/THIRD_PARTY_NOTICES
           done
+          grep -q '^Material Symbols (internal/admin/templates/icons.html), Apache License 2.0$' qpkg/shared/THIRD_PARTY_NOTICES
       - name: service script, linted and run against the binary
         run: |
           shellcheck -s sh qpkg/shared/open-s3-for-q.sh test/qpkg/service_test.sh scripts/build-qpkg.sh qpkg/package_routines scripts/repo-xml.sh scripts/prepare-release.sh

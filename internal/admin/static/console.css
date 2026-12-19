@@ -28,7 +28,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .app{display:flex;flex-wrap:wrap;min-height:100vh}
 .side{flex:1 1 232px;max-width:100%;box-sizing:border-box;padding:var(--sp-4) var(--sp-3);background:var(--side);border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:var(--sp-1)}
 .brand{display:flex;align-items:center;gap:10px;padding:0 var(--sp-2) var(--sp-4)}
-.brand svg{width:20px;height:20px;padding:var(--sp-2);background:var(--sel);border:1px solid var(--rule);border-radius:var(--r-md);fill:none;stroke:var(--acc);stroke-width:2}.brand .fill{fill:var(--acc);stroke:none}
+.brand .sym{width:22px;height:22px;padding:7px;background:var(--sel);border:1px solid var(--rule);border-radius:var(--r-md);fill:var(--acc)}
 .brandname{font:700 var(--fs-4) var(--head);letter-spacing:-.1px}
 .status{display:flex;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-3);padding:var(--sp-2) var(--sp-3);background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-md);font-size:var(--fs-2);font-weight:600}
 .dot{width:8px;height:8px;border-radius:4px;flex:none;background:var(--ok);box-shadow:0 0 0 3px var(--ok-bg)}
@@ -38,10 +38,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:var(--sp-4) var(--sp-4) 40px}
 .col{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:var(--sp-4)}
 .nav{display:flex;align-items:center;gap:10px;min-height:36px;box-sizing:border-box;padding:0 var(--sp-3);border:1px solid transparent;border-radius:var(--r-md);color:var(--mut);font-weight:500;text-decoration:none;transition:background var(--t-state),color var(--t-state)}
-.nav svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .nav:hover{background:var(--hover);color:var(--tx)}
 .nav.on{background:var(--sel);border-color:var(--rule);color:var(--tx);font-weight:600}
-.nav.on svg{stroke:var(--acc)}
+.nav.on .sym{fill:var(--acc)}
 
 /* Layout helpers */
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3)}
@@ -67,10 +66,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .mono{font-family:var(--mono);font-size:var(--fs-1);overflow-wrap:anywhere}
 .tbl .mono{color:var(--mut)}
 .code{font-size:var(--fs-2);font-weight:500;padding:6px 10px;background:var(--inset);border:1px solid var(--rule);border-radius:var(--r-md);overflow-wrap:anywhere}
+/* An icon from the sprite in layout: Material Symbols, filled with the text color. */
+.sym{width:18px;height:18px;fill:currentColor;flex:none}
+.nav .sym{width:20px;height:20px}
 .pre{margin:0;padding:var(--sp-3);background:var(--code-bg);color:var(--code-tx);border:1px solid var(--rule);border-radius:var(--r-md);white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Controls */
-.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:32px;padding:0 var(--sp-3);border:1px solid var(--rule3);border-radius:var(--r-md);background:var(--sel);color:var(--tx);font:600 var(--fs-2) var(--sans);letter-spacing:.1px;cursor:pointer;white-space:nowrap;text-decoration:none;transition:background var(--t-state),opacity var(--t-state)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-height:32px;padding:0 var(--sp-3);border:1px solid var(--rule3);border-radius:var(--r-md);background:var(--sel);color:var(--tx);font:600 var(--fs-2) var(--sans);letter-spacing:.1px;cursor:pointer;white-space:nowrap;text-decoration:none;transition:background var(--t-state),opacity var(--t-state)}
 .btn:hover{background:var(--hi);color:var(--tx)}
 .btn.pri{background:var(--pri-bg);border-color:var(--pri-bg);color:var(--pri-tx)}
 .btn.pri:hover{opacity:.9}
@@ -81,15 +83,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .btn.del{background:var(--del-bg);border-color:var(--del-bg);color:var(--del-tx)}
 .btn.del:hover{opacity:.9}
 .btn.sm{min-height:28px;font-size:var(--fs-1)}
+.btn .sym{margin-left:-2px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .pill{min-height:28px;padding:0 var(--sp-3);border:1px solid transparent;border-radius:var(--r-md);background:transparent;color:var(--mut);font:600 var(--fs-1) var(--sans);cursor:pointer}
 .pill:hover{background:var(--sel);color:var(--tx)}
 .pill.on{background:var(--sel);border-color:var(--rule);color:var(--acc)}
 .iconbtn{width:28px;height:28px;border-radius:var(--r-md);color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .iconbtn:hover{background:var(--hover);color:var(--tx)}
-.iconbtn svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .field{min-height:32px;box-sizing:border-box;padding:0 var(--sp-3);border:1px solid var(--rule);border-radius:var(--r-md);font:400 var(--fs-2) var(--sans);color:var(--tx);background:var(--inset);transition:border-color var(--t-state)}
 .field:focus{border-color:var(--acc)}
+/* A table's search: a field with the search icon inside, hidden with its input until the script shows it. */
+.search{display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--mut)}
+.search:focus-within{border-color:var(--acc)}
+.search:has(input[hidden]){display:none}
+.search input{width:200px;border:0;outline:0;padding:0;background:none;color:var(--tx);font:400 var(--fs-2) var(--sans)}
 .field.err{border-color:var(--bad)}
 .field.wide{width:100%}
 .flabel{font:600 var(--fs-2) var(--sans);letter-spacing:.1px;color:var(--tx)}
@@ -130,7 +137,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .banner.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
 .banner.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent);color:var(--bad)}
 .banner.note{background:var(--inset);border:1px solid var(--rule);color:var(--tx)}
-.banner svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* The icon stays by the first line when the text wraps. */
+.banner>.sym{align-self:flex-start}
 .dlg-h .banner{margin-top:12px}
 .step{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--rule2)}
 .step .text{flex:1 1 280px}
@@ -158,6 +166,8 @@ meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 
 /* Tables */
 .tblwrap{overflow-x:auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+/* A table in a card: the card draws the edge, and its corners clip the last row. */
+.card>.tblwrap{border:0;border-radius:0 0 var(--r-lg) var(--r-lg)}
 /* A column is as wide as its content. The one marked grow takes the spare room and wraps when
    there is none; when even that is not enough, the wrapper scrolls sideways. */
 .tbl{width:100%;border-collapse:collapse}
@@ -177,7 +187,7 @@ meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 /* In a narrow window Spaces' headers take two lines and its wrapping columns get narrower, so it needs no sideways scroll. */
 @media (max-width:1000px){.tbl.spaces th.num{white-space:normal}.tbl.spaces th.grow{min-width:110px}}
 .tbl td .lbl{margin-top:2px}
-.tbl .name{font-weight:600}
+.tbl .name a{font-weight:600}
 .tbl form{display:inline}
 .foot{display:flex;align-items:center;gap:var(--sp-2);padding:6px var(--sp-3);border-top:1px solid var(--rule);font-size:var(--fs-2);color:var(--mut)}
 .badge{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;min-height:22px;padding:0 var(--sp-2);border:1px solid var(--rule);border-radius:var(--r-sm);font-size:var(--fs-1);font-weight:600;letter-spacing:.2px;white-space:nowrap;background:var(--mute-bg);color:var(--mut)}
@@ -194,8 +204,9 @@ meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 .dlg{width:100%;margin-block:auto;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
 .dlg.narrow{max-width:480px}
 .dlg>form{display:flex;flex-direction:column;min-height:0;flex:1}
-/* Wide enough for a key row of the user panel: the key, when it was used, and four buttons. */
-.panel .dlg{max-width:720px;max-height:100%}
+.panel .dlg{max-width:600px;max-height:100%}
+/* A panel with a table (the user panel's keys) is wider, for a key row: the key, when it was used, and four buttons. */
+.panel .dlg:has(.tbl){max-width:720px}
 /* Pick lists share the modal's height, so a modal with them takes all the height it may. */
 .panel .dlg:has(.fill){height:100%}
 .dlg-h{display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-4) var(--sp-5) 14px;border-bottom:1px solid var(--rule)}

@@ -1,6 +1,8 @@
 {{define "spaces"}}
-{{template "pagehead" (dict "title" "Spaces" "sub" "A space is a NAS share, or a folder in one, that holds buckets. Only the users on its list can have keys for it." "search" "spaces" "pri" "Register space" "href" (print .Path "/spaces?new=1"))}}
+{{template "pagehead" (dict "title" "Spaces" "sub" "A space is a NAS share, or a folder in one, that holds buckets. Only the users on its list can have keys for it." "pri" "Register space" "href" (print .Path "/spaces?new=1") "icon" "add")}}
 {{- if .Spaces}}
+<div class="card">
+{{template "cardhead" (dict "label" (count (len .Spaces) "space" "spaces") "search" "spaces")}}
 <div class="tblwrap">
 <table class="tbl spaces" id="spaces-table" data-pages>
   <thead><tr><th>Space</th><th class="grow">Share and folder</th><th class="num">Buckets</th><th class="num">Share used</th><th class="num">Share free</th><th class="grow">Users</th></tr></thead>
@@ -18,6 +20,7 @@
   </tbody>
 </table>
 {{template "pager"}}
+</div>
 </div>
 {{- else}}
 {{template "empty" (dict "title" "No spaces yet" "sub" "A space is a NAS share that holds buckets. Registering one changes nothing in the share." "pri" "Register space" "href" (print .Path "/spaces?new=1"))}}

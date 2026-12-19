@@ -9,16 +9,17 @@
 <script src="{{.Path}}/static/console.js" defer></script>
 </head>
 <body>
+{{template "sprite"}}
 <div class="app">
 {{- if not .Admin}}
 <main class="main"><div class="col">
-  <div class="brand">{{template "logo"}}<div class="brandname">Open S3 for Q</div></div>
+  <div class="brand">{{template "sym" "deployed-code"}}<div class="brandname">Open S3 for Q</div></div>
   {{with .Error}}<p class="banner bad" role="alert">{{.}}</p>{{end}}
   <div class="card pad"><p>Log in to the NAS as an administrator, then open this page again.</p></div>
 </div></main>
 {{- else}}
 <nav class="side" aria-label="Sections">
-  <div class="brand">{{template "logo"}}<div><div class="brandname">Open S3 for Q</div><div class="lbl">S3 on your NAS shares</div></div></div>
+  <div class="brand">{{template "sym" "deployed-code"}}<div><div class="brandname">Open S3 for Q</div><div class="lbl">S3 on your NAS shares</div></div></div>
   <div class="status"><span class="dot{{if .NotServed}} warn{{end}}" aria-hidden="true"></span><span>{{if .Buckets}}{{.Served}} of {{len .Buckets}} buckets served{{else}}No buckets yet{{end}}</span></div>
   {{- range pages}}
   <a class="nav{{if eq .Name $.Page}} on{{end}}" href="{{$.Path}}{{.Path}}"{{if eq .Name $.Page}} aria-current="page"{{end}}>{{template "icon" .Name}}{{.Title}}{{if and (eq .Name "buckets") $.NotServed}}<span class="badge bad push" aria-label="{{count $.NotServed "bucket" "buckets"}} not served">{{$.NotServed}}</span>{{end}}</a>
@@ -37,38 +38,30 @@
 </html>
 {{end}}
 
-{{define "logo"}}<svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28"><rect x="2" y="7" width="24" height="14" rx="2"/><rect class="fill" x="2" y="7" width="9" height="14"/><path d="M17 7v14"/></svg>{{end}}
 
-{{define "icon" -}}
-<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
-{{- if eq . "overview"}}<path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/>
-{{- else if eq . "users"}}<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5M17 11.5l1.5 1.5 3-3.5"/>
-{{- else if eq . "spaces"}}<path d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4"/>
-{{- else if eq . "buckets"}}<path d="M4 6h16l-2 14H6L4 6z"/><path d="M3 6c0-1.7 4-3 9-3s9 1.3 9 3"/>
-{{- else if eq . "activity"}}<path d="M2 12h4l3-8 6 16 3-8h4"/>
-{{- else if eq . "backup"}}<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>
-{{- else}}<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>{{end -}}
-</svg>
-{{- end}}
+{{/* A page's icon in the navigation, by the page's name. */}}
+{{define "icon"}}{{template "sym" (index (dict "overview" "analytics" "users" "key" "spaces" "folder-shared" "buckets" "inventory-2" "activity" "history" "backup" "backup" "about" "info") .)}}{{end}}
 
 {{/* The close button of a panel: a link back to its page. */}}
-{{define "close"}}<a class="iconbtn" href="{{.}}" aria-label="Close panel" data-close><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>{{end}}
+{{define "close"}}<a class="iconbtn" href="{{.}}" aria-label="Close panel" data-close>{{template "sym" "close"}}</a>{{end}}
 
 {{define "ferr"}}{{with .ShowErr}}<p class="ferr" role="alert">{{.}}</p>{{end}}{{end}}
 
-{{define "warnicon"}}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3zM12 10v5M12 18v.5"/></svg>{{end}}
 
 {{/* Paging over the rows of the table before it; the script fills and shows it. */}}
 {{define "pager"}}<div class="foot" data-pager hidden><span data-pagetext></span><span class="push row"><button type="button" class="btn sm" data-prev>Previous</button><button type="button" class="btn sm" data-next>Next</button></span></div>{{end}}
 
-{{/* A page's title, intro and actions. dict: title, sub; search, the table it filters ("users" filters users-table); pri, the primary's label, and href, its link (none: disabled). */}}
+{{/* A page's title, intro and primary. dict: title, sub; pri, the primary's label, and href, its link (none: disabled); icon, the primary's icon, optional. */}}
 {{define "pagehead"}}<div class="head">
   <div class="grow"><h1 class="h1">{{.title}}</h1><p class="sub">{{.sub}}</p></div>
-  {{if and .search .pri}}<div class="row">{{end}}
-  {{- with .search}}<input class="field" type="search" aria-label="Search {{.}}" placeholder="Search {{.}}" data-filter="{{.}}-table" hidden>{{end}}
-  {{- with .pri}}{{if $.href}}<a class="btn pri" href="{{$.href}}">{{.}}</a>{{else}}<button type="button" class="btn pri" disabled>{{.}}</button>{{end}}{{end}}
-  {{- if and .search .pri}}</div>{{end}}
+  {{- with .pri}}{{if $.href}}<a class="btn pri" href="{{$.href}}">{{with $.icon}}{{template "sym" .}}{{end}}{{.}}</a>{{else}}<button type="button" class="btn pri" disabled>{{with $.icon}}{{template "sym" .}}{{end}}{{.}}</button>{{end}}{{end}}
 </div>{{end}}
+
+{{/* The search over a table: a field with the search icon, shown once the script unhides its input. The table's name: "users" filters users-table. */}}
+{{define "search"}}<label class="field search">{{template "sym" "search"}}<input type="search" aria-label="Search {{.}}" placeholder="Search {{.}}" data-filter="{{.}}-table" hidden></label>{{end}}
+
+{{/* The head of a table's card: what it lists, then its search. dict: label, search (the table's name). Buckets' head is inline, as it holds the space filter. */}}
+{{define "cardhead"}}<div class="cardh row"><span class="lbl">{{.label}}</span><span class="push">{{template "search" .search}}</span></div>{{end}}
 
 {{/* What goes in an empty table, and the action that fills it. dict: title, sub; pri and href, optional. */}}
 {{define "empty"}}<div class="tblwrap"><div class="empty"><h2 class="h2">{{.title}}</h2><p class="sub">{{.sub}}</p>{{with .pri}}<a class="btn pri" href="{{$.href}}">{{.}}</a>{{end}}</div></div>{{end}}
@@ -86,10 +79,10 @@
 <form method="post" action="{{.v.Path}}{{.action}}">
   <input type="hidden" name="{{.field}}" value="{{.value}}">
   {{- with .edit}}<input type="hidden" name="{{$panel}}" value="{{.}}">{{end}}
-  <div class="dlg-h"><h2 class="h2" id="confirm-title">{{.title}}</h2></div>
+  <div class="dlg-h"><span class="bad">{{template "sym" "warning"}}</span><h2 class="h2" id="confirm-title">{{.title}}</h2></div>
   <div class="dlg-b">
     {{template "ferr" .v}}
-    <p id="confirm-body">{{.body}}</p>
+    <p class="banner bad" id="confirm-body">{{template "sym" "warning"}}<span>{{.body}}</span></p>
     <p class="banner note">{{.note}}</p>
   </div>
   <div class="dlg-f"><a class="btn" href="{{.v.Here}}{{with .edit}}?{{$panel}}={{.}}&amp;still=1{{end}}" data-close>{{.keep}}</a>{{with .del}}<button class="btn del">{{.}}</button>{{end}}</div>

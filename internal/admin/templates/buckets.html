@@ -1,8 +1,10 @@
 {{define "buckets"}}{{$in := .Q.Get "in"}}
-{{template "pagehead" (dict "title" "Buckets" "sub" "A bucket is a folder in a space, served over S3. Removing a bucket stops serving it, and its folder and files stay in the share." "pri" "Create bucket" "href" (and .State.Spaces (print .Path "/buckets?new=1")))}}
+{{template "pagehead" (dict "title" "Buckets" "sub" "A bucket is a folder in a space, served over S3. Removing a bucket stops serving it, and its folder and files stay in the share." "pri" "Create bucket" "href" (and .State.Spaces (print .Path "/buckets?new=1")) "icon" "add")}}
 {{- if .Buckets}}
-<div class="row">
-  <form method="get" action="{{.Path}}/buckets" class="row">
+<div class="card">
+<div class="cardh row">
+  <span class="lbl">{{count (len .Buckets) "bucket" "buckets"}}{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span>
+  <form method="get" action="{{.Path}}/buckets" class="row push">
     <label class="row" for="in"><span class="flabel">Space</span></label>
     <select class="field" id="in" name="in" data-submit="filter-show">
       <option value="">All spaces</option>
@@ -10,16 +12,16 @@
     </select>
     <button class="btn sm nojs" id="filter-show">Show</button>
   </form>
-  <input class="field" type="search" aria-label="Search buckets" placeholder="Search buckets" data-filter="buckets-table" hidden>
+  {{template "search" "buckets"}}
 </div>
 <div class="tblwrap">
 <table class="tbl buckets" id="buckets-table" data-pages>
-  <thead><tr><th>Bucket</th><th class="grow">Location</th><th class="grow">Who can use it</th><th class="grow">State</th></tr></thead>
+  <thead><tr><th class="grow">Bucket</th><th>Space</th><th class="grow">Who can use it</th><th class="grow">State</th></tr></thead>
   <tbody>
   {{- range .Buckets}}{{if or (not $in) (eq .Space $in)}}
     <tr data-row>
-      <td class="name"><a href="{{$.Path}}/buckets?edit={{.Name}}">{{.Name}}</a></td>
-      <td class="wrap"><span class="mono">{{.Path}}</span><div class="lbl">space {{.Space}}</div></td>
+      <td class="name wrap"><a href="{{$.Path}}/buckets?edit={{.Name}}">{{.Name}}</a><div class="lbl mono">{{.Path}}</div></td>
+      <td>{{.Space}}</td>
       <td class="sub wrap">{{few .Users}}</td>
       <td class="wrap">{{if .Closed}}<span class="badge bad">Not served</span><form method="post" action="{{$.Path}}/buckets/retry"><button class="btn sm quiet">Retry</button></form><div class="lbl">{{.Closed}}</div>{{else}}<span class="badge ok">Served</span>{{end}}</td>
     </tr>
@@ -27,6 +29,7 @@
   </tbody>
 </table>
 {{template "pager"}}
+</div>
 </div>
 {{- else}}
 {{if .State.Spaces}}{{template "empty" (dict "title" "No buckets yet" "sub" "A bucket is a folder in a space." "pri" "Create bucket" "href" (print .Path "/buckets?new=1"))}}
