@@ -117,6 +117,8 @@ type view struct {
 
 	Endpoint, Region, StateDir, Version, S3Version string
 	HTTPEndpoint                                   string // plain HTTP beside an https Endpoint; empty when off
+	CertURL                                        string // where the console gives the HTTPS certificate; empty without TLS
+	Metrics                                        string // the address Prometheus scrapes; empty when off
 
 	State              registry.State // without secrets
 	Spaces             []spaceView
@@ -427,6 +429,12 @@ func (s *server) fill(r *http.Request, v *view) error {
 		if s.s3.HTTPPort != "" {
 			v.HTTPEndpoint = "http://" + net.JoinHostPort(host, s.s3.HTTPPort)
 		}
+		if s.s3.MetricsPort != "" {
+			v.Metrics = "http://" + net.JoinHostPort(host, s.s3.MetricsPort) + "/metrics"
+		}
+	}
+	if s.s3.CertFile != "" {
+		v.CertURL = Path + "/certificate"
 	}
 	if msg, ok := results[v.Q.Get("done")]; ok {
 		v.Result = strings.ReplaceAll(msg, "{name}", v.Q.Get("name"))

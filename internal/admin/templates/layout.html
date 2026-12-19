@@ -113,18 +113,18 @@
 {{- if not .Endpoint}}{{template "noaddress"}}
 {{- else}}<div class="eps">
   {{- if .HTTPEndpoint}}
-  {{- template "epcard" (dict "icon" "lock" "title" "Encrypted, HTTPS" "badge" (and (not $sb) "ok") "state" (or (and $sb "Standby") "Recommended") "id" "endpoint" "value" .Endpoint "hint" "Clients need this NAS's certificate as their CA bundle.")}}
+  {{- template "epcard" (dict "icon" "lock" "title" "Encrypted, HTTPS" "badge" (and (not $sb) "ok") "state" (or (and $sb "Standby") "Recommended") "id" "endpoint" "value" .Endpoint "hint" "Clients need this NAS's certificate as their CA bundle." "cert" .CertURL)}}
   {{- template "epcard" (dict "icon" "lan" "title" "On the network, plain HTTP" "badge" (and (not $sb) "warn") "state" (or (and $sb "Standby") "Unencrypted") "id" "endpoint-http" "value" .HTTPEndpoint "hint" "No setup. Use it on a network you trust.")}}
   {{- else}}
-  {{- template "epcard" (dict "icon" "lan" "title" "On the network" "state" (and $sb "Standby") "id" "endpoint" "value" .Endpoint)}}
+  {{- template "epcard" (dict "icon" "lan" "title" "On the network" "state" (and $sb "Standby") "id" "endpoint" "value" .Endpoint "cert" .CertURL)}}
   {{- end}}
 </div>{{end}}
 {{- end}}
 
-{{/* One address card. dict: icon, title, id, value; badge (its class) and state (its word), and hint, optional. */}}
+{{/* One address card. dict: icon, title, id, value; badge (its class) and state (its word), hint, and cert (the certificate's address), optional. */}}
 {{define "epcard"}}
   <div class="card ep"><div class="row">{{template "dlgicon" .icon}}<h2 class="h2">{{.title}}</h2>{{with .state}}<span class="badge{{with $.badge}} {{.}}{{end}} push">{{.}}</span>{{end}}</div>
-    <div class="row">{{template "copy" (dict "id" .id "value" .value)}}</div>{{with .hint}}<p class="lbl">{{.}}</p>{{end}}</div>
+    <div class="row">{{template "copy" (dict "id" .id "value" .value)}}</div>{{if or .hint .cert}}<p class="lbl">{{.hint}}{{with .cert}} <a href="{{.}}" download>Download the certificate</a>{{end}}</p>{{end}}</div>
 {{- end}}
 
 {{/* A panel's or a card's icon, in a tile. */}}

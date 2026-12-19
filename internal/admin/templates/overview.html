@@ -1,7 +1,8 @@
 {{define "overview"}}
-{{/* pagehead's markup, inline: its action is a chip, not a primary. */}}
+{{/* pagehead's markup, inline: its actions are chips, not a primary. */}}
 <div class="head">
   <div class="grow"><h1 class="h1">Overview</h1><p class="sub">What is served, what needs a look, and what changed lately.</p></div>
+  {{with .Metrics}}<span class="badge">Metrics <span class="mono">{{.}}</span></span>{{end}}
   <span class="badge">Region <span class="mono">{{.Region}}</span></span>
 </div>
 {{- if not (or .State.Spaces .State.Keys)}}

@@ -62,7 +62,7 @@ func TestMetricsAfterTraffic(t *testing.T) {
 	}
 }
 
-// Without -metrics-listen no listener serves metrics: not the S3 one, not the admin one.
+// Without -metrics-listen no listener serves metrics, not the S3 one, not the admin one, and Overview names no metrics address.
 func TestNoMetricsWithoutTheFlag(t *testing.T) {
 	gw := newSite(t).start()
 	for _, addr := range []string{gw.addr, gw.admin} {
@@ -70,4 +70,15 @@ func TestNoMetricsWithoutTheFlag(t *testing.T) {
 			t.Errorf("GET %s/metrics = %d with metrics, want none:\n%s", addr, status, body)
 		}
 	}
+	if _, overview := gw.adminClient(t).get("/"); strings.Contains(overview, "/metrics") {
+		t.Error("Overview names a metrics address with no -metrics-listen")
+	}
+}
+
+// Overview gives the address Prometheus scrapes, at the NAS's own address.
+func TestConsoleShowsTheMetricsAddress(t *testing.T) {
+	s := newSite(t)
+	gw := startGateway(t, s.stateDir, s.nas, "-metrics-listen", freePort)
+	_, port, _ := strings.Cut(gw.listen["-metrics-listen"], ":")
+	gw.adminClient(t).page("/", "http://"+lanAddr+":"+port+"/metrics<")
 }

@@ -140,7 +140,8 @@ func TestDevServer(t *testing.T) {
 	}
 	must(f.Close())
 
-	gw := s.start()
+	// As the package runs it: HTTPS, plain HTTP beside it, and metrics.
+	gw, plain := startTLSGateway(t, s, "-metrics-listen", freePort)
 	target, err := url.Parse("http://" + gw.admin)
 	must(err)
 	// The browser needs no NAS session: every request gets the administrator's.
@@ -155,7 +156,7 @@ func TestDevServer(t *testing.T) {
 	go func() { _ = srv.Serve(ln) }() // it ends with Close
 	defer srv.Close()
 
-	fmt.Printf("admin console: http://%s%s/\nS3: http://%s\n", addr, admin.Path, gw.addr)
+	fmt.Printf("admin console: http://%s%s/\nS3: https://%s and http://%s\n", addr, admin.Path, gw.addr, plain.addr)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	<-ctx.Done()
