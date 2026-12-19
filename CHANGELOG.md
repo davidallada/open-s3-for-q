@@ -9,6 +9,11 @@ behavior.
 
 ## [0.5.5] - 2026-12-19
 
+### Changed
+
+- App Center listing: the detail page now shows a console screenshot, the banner, and a fuller
+  description that names the unsigned-app setting. The package itself is unchanged from 0.5.4.
+
 ## [0.5.4] - 2026-12-19
 
 ### Changed
