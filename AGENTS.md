@@ -101,4 +101,7 @@ Add a row when you add a doc. Keep each doc on one subject.
   remembered.
 - Console UI follows [docs/console-design.md](docs/console-design.md). A change that needs a new
   component or a new name adds it there in the same PR.
+- A console font is named outside `internal/admin/static/`: its license pair in
+  `scripts/build-qpkg.sh`, the notices check in the `qpkg` job of `.github/workflows/ci.yml`, and
+  the served-file test in `cmd/open-s3-for-q/console_test.go`. Changing a font changes all three.
 
