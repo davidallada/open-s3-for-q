@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugins>
-  <cachechk>20261213200358</cachechk>
+  <cachechk>20261219155905</cachechk>
   <item>
     <name>Open S3 for Q</name>
     <internalName>open-s3-for-q</internalName>
@@ -11,10 +11,10 @@
     <icon100>https://raw.githubusercontent.com/davidallada/open-s3-for-q/main/qpkg/icons/open-s3-for-q_100.png</icon100>
     <description>S3-compatible object server over NAS shares</description>
     <fwVersion>5.0.0</fwVersion>
-    <version>0.5.3</version>
+    <version>0.5.4</version>
     <platform>
       <platformID>TS-NASX86</platformID>
-      <location>https://github.com/davidallada/open-s3-for-q/releases/download/v0.5.3/open-s3-for-q_0.5.3_x86_64.qpkg</location>
+      <location>https://github.com/davidallada/open-s3-for-q/releases/download/v0.5.4/open-s3-for-q_0.5.4_x86_64.qpkg</location>
     </platform>
     <maintainer>David Allada</maintainer>
     <developer>David Allada</developer>

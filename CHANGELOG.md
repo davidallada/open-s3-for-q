@@ -7,6 +7,8 @@ behavior.
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-19
+
 ### Changed
 
 - Bump embedded versitygw to `v1.12.1-0.20261216214628-dc39607ff57e` (main). This picks up the
