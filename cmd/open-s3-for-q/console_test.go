@@ -147,7 +147,7 @@ func TestConsoleHeadersAndStaticFiles(t *testing.T) {
 
 	stranger := browser
 	stranger.sid = ""
-	for path, wantType := range map[string]string{"/static/console.css": "text/css", "/static/console.js": "text/javascript", "/static/fonts/IBMPlexSans-Regular-Latin1.woff2": "font/woff2"} {
+	for path, wantType := range map[string]string{"/static/console.css": "text/css", "/static/console.js": "text/javascript", "/static/fonts/InstrumentSans-Variable.woff2": "font/woff2"} {
 		resp, _ := stranger.send(stranger.request("GET", path, nil))
 		if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), wantType) {
 			t.Errorf("GET %s = %d %q, want 200 %s", path, resp.StatusCode, resp.Header.Get("Content-Type"), wantType)
@@ -632,7 +632,7 @@ func TestConsoleRemoveBucketAndSpace(t *testing.T) {
 	}
 }
 
-// keepLeadsBackTo is the Keep link of a confirm opened from a panel ("spaces?edit=x"): back to the panel, which does not slide in again.
+// keepLeadsBackTo is the Keep link of a confirm opened from a panel ("spaces?edit=x"): back to the panel, which does not animate in again.
 func keepLeadsBackTo(panel, label string) string {
 	return `<a class="btn" href="` + admin.Path + "/" + panel + `&amp;still=1" data-close>` + label + `</a>`
 }
@@ -824,7 +824,7 @@ func TestConsoleNoDialogHoldsAField(t *testing.T) {
 }
 
 // Create key, New key and Create bucket are panels. New key and a refused form replace the panel
-// they were posted from, so they do not slide in again.
+// they were posted from, so they do not animate in again.
 func TestConsoleFormsArePanels(t *testing.T) {
 	s, root := consoleSite(t)
 	s.addBucket("bucket1", "alice", "ghost")

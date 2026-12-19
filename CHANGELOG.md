@@ -7,6 +7,12 @@ behavior.
 
 ## [Unreleased]
 
+### Changed
+
+- The console has a new look: slate surfaces, cobalt actions, and the Mulish, Instrument Sans and
+  Source Code Pro fonts in place of IBM Plex. Panels open as wide modals in the middle of the window
+  instead of sliding in from the right. Every page, form and link works as before.
+
 ## [0.5.5] - 2026-12-19
 
 ### Changed

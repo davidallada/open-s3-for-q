@@ -11,21 +11,24 @@ means `internal/admin/static/console.js`.
 
 - Pages are rendered on the server: Go templates, one stylesheet, one small script, all embedded.
 - Every action is a link or a form, and works without the script. The script only adds comfort
-  (copy, filter, paging, Escape, the panel's slide-out).
+  (copy, filter, paging, Escape, the panel's fade-out).
 - The content policy is `default-src 'self'` (set in `console`, `internal/admin/console.go`). No inline
   `style` attribute and no inline script, so widths come from classes or `<meter>`, not from data.
 - Dark and light themes come only from the color tokens at the top of CSS. No color literal outside them.
 - The console runs in a QTS desktop window of about 1278 by 728. Design for that size first.
-- Keep the established look (IBM Plex, the storage map, right-hand panels).
+- The look is "Cobalt & Slate": slate surfaces in steps, cobalt for actions and links, mint for healthy,
+  amber for a risk, coral for broken. Mulish for headings, Instrument Sans for text, Source Code Pro for
+  addresses, keys and times, each a variable font from google/fonts in `static/fonts`, with its license
+  beside it. Keep the storage map.
 
 ## Containers: the rule
 
-**A panel for anything with fields or a list. A centered dialog only for a yes or no on something
-that cannot be undone.**
+**A panel (a wide modal) for anything with fields or a list. A narrow confirm dialog only for a yes or
+no on something that cannot be undone.** Both are centered over the page.
 
 | Container | Holds | Examples |
 |---|---|---|
-| Panel (right-hand, full height) | create, inspect, edit, one item's sub-lists, a key's secret | Add NAS user, Register space, Create bucket, Create key, a space, a bucket, a user, New key (also for Show secret), Set up backup and Change backup |
+| Panel (centered, wide, up to the window's height) | create, inspect, edit, one item's sub-lists, a key's secret | Add NAS user, Register space, Create bucket, Create key, a space, a bucket, a user, New key (also for Show secret), Set up backup and Change backup |
 | Confirm dialog (centered, narrow) | one removal or revoke | Remove the bucket, Revoke the key, Turn off the backup |
 
 How both work without the script:
@@ -57,15 +60,15 @@ How both work without the script:
   account filter when it shows it; without the script that panel focuses nothing. An item
   panel (a space, a bucket, a user) has no `autofocus`: its first job is reading, and its first
   field is below its facts.
-- **Motion.** A panel slides in by CSS on load. `still` in the query or a refused form turns that
-  off, so a reload from inside an open panel does not slide again. The one condition
+- **Motion.** A panel fades and rises in by CSS on load (`--t-in`). `still` in the query or a refused form turns that
+  off, so a reload from inside an open panel does not animate again. The one condition
   is `view.Still` (`internal/admin/console.go`), which every panel uses. A panel that takes the
   place of the one it was posted from is still too, so it reads as the same panel changing: New key
   (after Create key, and after Show secret), Create key after Add NAS user with "first key" (its redirect adds `still=1`),
   Create key opened from a user's panel, the user's panel after New key's Done, and after Revoke key.
 - **The script adds** Escape, which follows the close link of the container on top: on a
   confirm over a panel it is Keep, so the confirm closes and the panel stays, without sliding. It
-  also adds the slide-out before a panel's close link is followed, not with reduced
+  also adds the fade-out (`--t-out`) before a panel's close link is followed, not with reduced
   motion. Nothing else depends on it.
 
 A dialog never holds a form with fields. A panel never asks a yes or no.
@@ -85,13 +88,13 @@ to fold into one.
 | Form error | Says why a submit was refused | See Errors | `.ferr role="alert"` | n/a | `{{define "ferr"}}` | exists (T/layout.html) |
 | Pick list | Choose one or many from a long list, with a filter | Panel pickers of 6 or more options. Fewer: plain check boxes or a select | legend, filter, count, `.opt` rows | radio, check box, two columns | `.list`, `.opt` | exists |
 | Member list | Add and remove members, and show what saving will do; or, read-only, one row per item with a select | A space's users; a key's level per bucket (`accessfields`, T/users.html: each bucket's row has a select of No access, Read and write, Read only) | `.mrow` rows with Remove, Undo, Add; consequence banner | n/a | `.mlist`, `.mrow` | exists; its read-only use in the bucket panel (T/buckets.html) is to move to Key-value or a plain list |
-| Data table | Lists items; the name opens the item | Every list page; a panel's sub-list as `.tbl` alone (a user's keys) | search, `.tbl`, pager | n/a | `.tblwrap`, `.tbl`, `{{define "pager"}}` | exists; the user panel's key list (T/users.html) is a `.tbl` without search or pager, two lines a row (label over access key, last used over created) so it fits the 520 px panel; a third line under the access key says what the key may do where (`access`); its actions are Access (a link to the key's Access panel), Show secret (a `btn sm` in a POST form: the secret is never the answer to a GET), Turn off or Turn on (a `btn sm` in a POST form) and Revoke key |
+| Data table | Lists items; the name opens the item | Every list page; a panel's sub-list as `.tbl` alone (a user's keys) | search, `.tbl`, pager | n/a | `.tblwrap`, `.tbl`, `{{define "pager"}}` | exists; the user panel's key list (T/users.html) is a `.tbl` without search or pager, two lines a row (label over access key, last used over created) so it fits the 720 px panel; a third line under the access key says what the key may do where (`access`); its actions are Access (a link to the key's Access panel), Show secret (a `btn sm` in a POST form: the secret is never the answer to a GET), Turn off or Turn on (a `btn sm` in a POST form) and Revoke key |
 | State badge | One word for a state, one color for its severity | States only. Never a label like "Warning" | word | `ok`, `warn`, `bad`, neutral (no modifier, on `--mute-bg`/`--mute-tx`) | `.badge` | exists; the plain `.badge` has the neutral colors, for a space panel's "Will be removed" and "New" |
 | Banner | A message inside a page or a panel | `note`: a fact. `warn`: a risk. `bad`: broken now, or a refused action with no field | optional icon, text, optional action | `note`, `warn`, `bad` | `.banner` | classes exist; not a partial: a partial cannot take markup, and most banners hold some (an icon, a `mono` span, a form, a loop over keys); the confirm banners are in `confirm`. One text-only `bad` banner is a partial, `noaddress` (T/layout.html): in place of every S3 address when the NAS's own address is not found (`endpoints`, the bucket panel, the new key's snippets) |
 | Toast | The result of a change | After every POST that changes state. Its verb is the button's verb | text, Dismiss link | n/a | `.toast` in T/layout.html, messages in `results` (`internal/admin/console.go`) | exists |
 | Empty state | Says what goes here and the next step | An empty table, and an empty card on Overview | title without a period, one sentence, at most one primary | table, card | `.empty`, `{{define "empty"}}` | the table shape is `empty` (T/layout.html), used by Users, Spaces, Buckets, Activity and the user panel's keys (with no primary: Create key is just above it); the card shape (T/overview.html) has one caller and stays inline |
-| Panel | An item or a form, full height on the right | See the container rule | head: title, one-line sub, close icon. Body that scrolls. Danger zone last in the body. Footer: secondary, then primary, right-aligned | form, read-only | `.scrim.panel .dlg`, partials `panelhead` (dict: close, title, sub; optional mono, a path after sub; optional badge and state) and `formfoot` (dict: close, sec; optional pri) | exists 10 times (5 in T/users.html, 2 in T/spaces.html, 2 in T/buckets.html, and 1 in T/backup.html for Set up backup and Change backup); `panelhead` and `formfoot` (T/layout.html) in each but two: Create key's head is `panelhead`'s markup inline, as its sub holds `<strong>`, and New key has no close icon and no secondary, so Done is the only way out and Escape does nothing (its foot is inline: Done is a link, not a submit). Show secret answers with the same New key panel for a key made before (`view.Shown`): its own title, a `sub` in place of the warning, and its own Done. `panelhead`'s sub is optional (Create bucket has none). The wrapper stays inline |
-| Confirm dialog | A yes or no on something that cannot be undone | Removals and revokes only | title, form error (first in the body), body (what stops, what stays, can it be undone), `note` banner of side effects, Keep link, `del` button | with or without `del` (cannot be done yet) | `.dlg.narrow`, `{{define "confirm"}}` (T/layout.html; dict: v, action, field, value, optional edit and panel (its query parameter, `edit` unless given; the user panel's is `user`), title, body, note, keep, optional del) | exists: `confirm` has 5 callers (2 in T/users.html, and 1 each in T/spaces.html, T/buckets.html and T/backup.html), and they are the only centered dialogs; its ids are `confirm-title` and `confirm-body`, so it can share a page with a panel |
+| Panel | An item or a form, in a wide modal centered over the page | See the container rule | head: title, one-line sub, close icon. Body that scrolls. Danger zone last in the body. Footer: secondary, then primary, right-aligned | form, read-only | `.scrim.panel .dlg`, partials `panelhead` (dict: close, title, sub; optional mono, a path after sub; optional badge and state) and `formfoot` (dict: close, sec; optional pri) | exists 10 times (5 in T/users.html, 2 in T/spaces.html, 2 in T/buckets.html, and 1 in T/backup.html for Set up backup and Change backup); `panelhead` and `formfoot` (T/layout.html) in each but two: Create key's head is `panelhead`'s markup inline, as its sub holds `<strong>`, and New key has no close icon and no secondary, so Done is the only way out and Escape does nothing (its foot is inline: Done is a link, not a submit). Show secret answers with the same New key panel for a key made before (`view.Shown`): its own title, a `sub` in place of the warning, and its own Done. `panelhead`'s sub is optional (Create bucket has none). The wrapper stays inline |
+| Confirm dialog | A yes or no on something that cannot be undone | Removals and revokes only | title, form error (first in the body), body (what stops, what stays, can it be undone), `note` banner of side effects, Keep link, `del` button | with or without `del` (cannot be done yet) | `.dlg.narrow`, `{{define "confirm"}}` (T/layout.html; dict: v, action, field, value, optional edit and panel (its query parameter, `edit` unless given; the user panel's is `user`), title, body, note, keep, optional del) | exists: `confirm` has 5 callers (2 in T/users.html, and 1 each in T/spaces.html, T/buckets.html and T/backup.html), and they are the only narrow dialogs; its ids are `confirm-title` and `confirm-body`, so it can share a page with a panel |
 | Copy field | A value with a Copy button | Endpoint, keys, bucket URL | `.mono.code` with an `id`, `.btn.sm[data-copy]` hidden until the script runs | n/a | `{{define "copy"}}` | exists (T/layout.html), used by the bucket panel, the new key (twice) and `endpoints` (T/layout.html: the plain-HTTP and HTTPS addresses under their labels, or the one address, at the NAS's own address, or `noaddress`), each in its own `.row` wrapper; `endpoints` is shared by Overview's head and About's Endpoint card |
 | Key-value | Facts about one item | Panels and About | `dl` of `dt`/`dd` | n/a | `.kv` | exists, to merge: `.kv` and `.about dl`, in a change that may move pixels: About's label and value are on one line at the two ends, and its label "Open S3 for Q version" is wider than the 90 px label column of `.kv` |
 | Row list | Rows of text with a badge and an action, in a card | Overview cards | badge, text, action | n/a | `.attn` | exists, to merge: `.attn` and `.step` (the first run only), in a change that may move pixels: `.step` has a 14 px gap, not 12, a 280 px text basis, not 320, and a rule above each row, which draws the line under the card's intro |
@@ -206,14 +209,18 @@ moves it onto a scale after a look in the dev server.
 | `--fs-2` | 13px |
 | `--fs-3` | 14px |
 | `--fs-4` | 16px |
-| `--fs-5` | 20px |
+| `--fs-5` | 18px |
+| `--fs-6` | 24px |
 | `--sp-1` .. `--sp-6` | 4, 8, 12, 16, 20, 24 px, in `padding` and `gap`; 6, 10, 14, 18, 28, 36 and larger stay literal |
-| `--r-sm` | 3px |
-| `--r-md` | 4px |
-| `--r-lg` | 6px |
-| `--r-xl` | 8px |
+| `--r-sm` | 4px |
+| `--r-md` | 6px |
+| `--r-lg` | 8px |
+| `--r-xl` | 12px |
 | `--shadow-lg` | `0 24px 60px rgba(0,0,0,.35)` |
 | `--shadow-md` | `0 12px 30px rgba(0,0,0,.35)` |
+| `--t-state` | `.1s ease-out`: hover and press |
+| `--t-in` | `.2s cubic-bezier(.2,0,0,1)`: a panel opening |
+| `--t-out` | `.15s cubic-bezier(.3,0,1,1)`: a panel closing |
 
 Circles stay literal: the status dot, the radio button, the step number, the pill.
 
@@ -251,7 +258,6 @@ Paths are under the URL it prints; Ctrl-C stops it. Its sample data is in
 |---|---|
 | A CSS framework or a build step | One embedded stylesheet is enough, and a build step would be the first one in the repo |
 | `<dialog>` and `showModal` as the base | Modal behavior needs the script, and every action must work without it. A later enhancement at most |
-| A restyle of the palette, fonts or storage map | Keep the existing palette, fonts and layout; focus changes on consistency |
 | A general tabs component | One caller (the new key's snippets) |
 | Toasts that dismiss themselves, or a stack of them | One result per page load is all the server produces |
 | More validation in the browser | The server decides; the bucket name check in JS stays the only one |

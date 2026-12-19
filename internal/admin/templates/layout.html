@@ -51,8 +51,8 @@
 </svg>
 {{- end}}
 
-{{/* The close button of a right-hand panel: a link back to its page. */}}
-{{define "close"}}<a class="iconbtn" href="{{.}}" aria-label="Close panel" data-close><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></a>{{end}}
+{{/* The close button of a panel: a link back to its page. */}}
+{{define "close"}}<a class="iconbtn" href="{{.}}" aria-label="Close panel" data-close><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>{{end}}
 
 {{define "ferr"}}{{with .ShowErr}}<p class="ferr" role="alert">{{.}}</p>{{end}}{{end}}
 
@@ -73,8 +73,8 @@
 {{/* What goes in an empty table, and the action that fills it. dict: title, sub; pri and href, optional. */}}
 {{define "empty"}}<div class="tblwrap"><div class="empty"><h2 class="h2">{{.title}}</h2><p class="sub">{{.sub}}</p>{{with .pri}}<a class="btn pri" href="{{$.href}}">{{.}}</a>{{end}}</div></div>{{end}}
 
-{{/* The head of a right-hand panel. dict: close, the page to go back to; title; sub, optional (Create bucket has none); mono, a path after sub, optional; badge, a badge's class, and state, its word, optional. */}}
-{{define "panelhead"}}<div class="dlg-h">{{template "close" .close}}<div class="grow">{{if .badge}}<div class="row"><h2 class="h2" id="dlg-title">{{.title}}</h2><span class="badge {{.badge}}">{{.state}}</span></div>{{else}}<h2 class="h2" id="dlg-title">{{.title}}</h2>{{end}}{{with .sub}}<p class="sub">{{.}}{{with $.mono}} <span class="mono">{{.}}</span>{{end}}</p>{{end}}</div></div>{{end}}
+{{/* The head of a panel. dict: close, the page to go back to; title; sub, optional (Create bucket has none); mono, a path after sub, optional; badge, a badge's class, and state, its word, optional. */}}
+{{define "panelhead"}}<div class="dlg-h"><div class="grow">{{if .badge}}<div class="row"><h2 class="h2" id="dlg-title">{{.title}}</h2><span class="badge {{.badge}}">{{.state}}</span></div>{{else}}<h2 class="h2" id="dlg-title">{{.title}}</h2>{{end}}{{with .sub}}<p class="sub">{{.}}{{with $.mono}} <span class="mono">{{.}}</span>{{end}}</p>{{end}}</div>{{template "close" .close}}</div>{{end}}
 
 {{/* The foot of a panel's form: the secondary, a link back to close, then the primary. dict: close, sec; pri, optional. */}}
 {{define "formfoot"}}<div class="dlg-f"><a class="btn" href="{{.close}}" data-close>{{.sec}}</a>{{with .pri}}<button class="btn pri">{{.}}</button>{{end}}</div>{{end}}
