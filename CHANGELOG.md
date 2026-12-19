@@ -14,6 +14,9 @@ behavior.
   instead of sliding in from the right. Every page, form and link works as before.
 - Lists sit in cards with their count and search, icons come from Material Symbols, and a
   confirm shows what stops in a red banner. The bucket list shows each folder under its bucket's name.
+- Overview shows each S3 address in a card with what a client needs, and the last backup; the first
+  run says nothing is served yet. Spaces shows its buckets' state, panels carry icons, and the
+  version is at the foot of the navigation.
 
 ## [0.5.5] - 2026-12-19
 

@@ -2,18 +2,16 @@
 {{template "pagehead" (dict "title" "Spaces" "sub" "A space is a NAS share, or a folder in one, that holds buckets. Only the users on its list can have keys for it." "pri" "Register space" "href" (print .Path "/spaces?new=1") "icon" "add")}}
 {{- if .Spaces}}
 <div class="card">
-{{template "cardhead" (dict "label" (count (len .Spaces) "space" "spaces") "search" "spaces")}}
+{{template "cardhead" (dict "title" "Registered spaces" "sum" (print (count (len .Spaces) "space" "spaces") " · " (count (len .Buckets) "bucket" "buckets")) "hint" "Registering a space changes nothing in the share" "search" "spaces")}}
 <div class="tblwrap">
 <table class="tbl spaces" id="spaces-table" data-pages>
-  <thead><tr><th>Space</th><th class="grow">Share and folder</th><th class="num">Buckets</th><th class="num">Share used</th><th class="num">Share free</th><th class="grow">Users</th></tr></thead>
+  <thead><tr><th class="grow">Space and folder</th><th>Buckets</th><th class="num">Share used</th><th class="grow">Users</th></tr></thead>
   <tbody>
   {{- range .Spaces}}
     <tr data-row>
-      <td class="name"><a href="{{$.Path}}/spaces?edit={{.Name}}">{{.Name}}</a></td>
-      <td class="wrap"><span class="mono">{{.Path}}</span>{{if .NFS}}<div class="nfs"><span class="badge warn">Writable over NFS</span></div>{{end}}</td>
-      <td class="num">{{len .Buckets}}</td>
-      <td class="num">{{.Used}}</td>
-      <td class="num">{{.Free}}</td>
+      <td class="name wrap"><a href="{{$.Path}}/spaces?edit={{.Name}}">{{.Name}}</a><div class="lbl mono">{{.Path}}</div>{{if .NFS}}<div class="nfs"><span class="badge warn">Writable over NFS</span></div>{{end}}</td>
+      <td>{{if not .Buckets}}<span class="badge">No buckets</span>{{else if .NotServed}}<span class="badge bad">{{.NotServed}} not served</span>{{else}}<span class="badge ok">{{len .Buckets}} served</span>{{end}}</td>
+      <td class="num">{{.Used}}{{with .Free}}<div class="lbl">{{.}} free</div>{{end}}</td>
       <td class="sub wrap">{{few .Users}}</td>
     </tr>
   {{- end}}
@@ -45,7 +43,7 @@
 <form method="post" action="{{.Path}}/spaces">
   <button class="vh" tabindex="-1" aria-hidden="true">Register space</button>
   <input type="hidden" name="new" value="1">
-  {{template "panelhead" (dict "close" .Here "title" "Register space" "sub" "Nothing is created or moved on the NAS. The share is only put on the list.")}}
+  {{template "panelhead" (dict "close" .Here "icon" "folder-shared" "title" "Register space" "sub" "Nothing is created or moved on the NAS. The share is only put on the list.")}}
   <div class="dlg-b">
     {{template "ferr" .}}
     <div class="fgroup">
@@ -77,7 +75,7 @@
       {{with .FolderErr}}<p class="ferr">The folders cannot be listed: {{.}}</p>{{end}}
     </div>
     <fieldset class="fill users">
-      <div class="row"><legend class="flabel">Users who may have keys for it</legend><input class="field grow" type="search" aria-label="Filter users" placeholder="Filter users" data-filter="space-users" hidden></div>
+      <div class="row"><legend class="flabel">Users who may have keys for it <span class="fopt">(optional, can be changed later)</span></legend><input class="field grow" type="search" aria-label="Filter users" placeholder="Filter users" data-filter="space-users" hidden></div>
       <div class="list two" id="space-users">
         {{- range .Accounts}}
         <label class="opt" data-row><input type="checkbox" name="users" value="{{.}}"{{if has (index $.Q "users") .}} checked{{end}}>{{.}}</label>
@@ -85,7 +83,7 @@
       </div>
     </fieldset>
   </div>
-  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Register space")}}
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Register space" "picon" "add")}}
 </form>
 </div></div>
 {{end}}
@@ -94,7 +92,7 @@
 <div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
 <form method="post" action="{{.Path}}/spaces/users" data-members>
   <input type="hidden" name="edit" value="{{$sp.Name}}">
-  {{template "panelhead" (dict "close" .Here "title" $sp.Name "sub" "Space on" "mono" $sp.Path)}}
+  {{template "panelhead" (dict "close" .Here "icon" "folder-shared" "title" $sp.Name "sub" "Space on" "mono" $sp.Path)}}
   <div class="dlg-b">
     {{- if not (.Q.Has "remove")}}{{template "ferr" .}}{{end}}
     {{- if $sp.NFS}}
@@ -125,7 +123,7 @@
     </fieldset>
     <div class="dangerzone"><span class="sub">Removing the space only takes it off the list. The share and its files stay as they are.</span><a class="btn danger" href="{{.Path}}/spaces?edit={{$sp.Name}}&amp;remove={{$sp.Name}}&amp;still=1">Remove space</a></div>
   </div>
-  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Save users")}}
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Save users" "picon" "check")}}
 </form>
 </div></div>
 {{end}}

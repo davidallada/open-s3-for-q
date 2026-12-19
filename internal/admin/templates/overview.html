@@ -1,23 +1,27 @@
 {{define "overview"}}
-{{/* pagehead's markup, inline: its actions are the endpoints, which a partial's argument cannot carry. */}}
+{{/* pagehead's markup, inline: its action is a chip, not a primary. */}}
 <div class="head">
   <div class="grow"><h1 class="h1">Overview</h1><p class="sub">What is served, what needs a look, and what changed lately.</p></div>
-  <div class="gap">{{template "endpoints" .}}</div>
+  <span class="badge">Region <span class="mono">{{.Region}}</span></span>
 </div>
 {{- if not (or .State.Spaces .State.Keys)}}
+<p class="banner warn">{{template "sym" "warning"}}<span class="grow">Nothing is served yet. Register a space and create a bucket in it before clients can connect.</span></p>
 <div class="card">
-  <div class="pad"><h2 class="h2">Set up your first bucket</h2><p class="sub">Three steps, in this order.</p></div>
-  <div class="step"><span class="stepn">1</span><div class="text"><div class="strong">Register space</div><p class="sub">Pick the NAS share that will hold the files, and who may use it.</p></div><a class="btn pri" href="{{.Path}}/spaces?new=1">Register space</a></div>
+  <div class="cardh row"><h2 class="h2">Set up your first bucket</h2><span class="lbl">0 of 3 done</span><span class="lbl push">Files already in the share stay as they are</span></div>
+  <div class="step on"><span class="stepn">1</span><div class="text"><div class="strong">Register space</div><p class="sub">Pick the NAS share that will hold the files, and who may use it.</p></div><a class="btn pri" href="{{.Path}}/spaces?new=1">Register space</a></div>
   <div class="step"><span class="stepn">2</span><div class="text"><div class="strong">Create bucket</div><p class="sub">A folder in that space: one that is there, or a new one named after the bucket.</p></div><button type="button" class="btn" disabled>Create bucket</button></div>
   <div class="step"><span class="stepn">3</span><div class="text"><div class="strong">Create key</div><p class="sub">The access key and secret you give to the client, with ready-made settings.</p></div><button type="button" class="btn" disabled>Create key</button></div>
 </div>
+{{template "endpointcards" .}}
 {{- else}}
+{{template "endpointcards" .}}
 <div class="split">
 <div>
 <div class="card">
   <div class="cardh row">
     <h2 class="h2">Storage</h2>
-    <div class="facts push">
+    <a class="push" href="{{.Path}}/buckets">Manage buckets</a>
+    <div class="facts">
       <span><strong>{{.Served}}</strong> {{if eq .Served 1}}bucket{{else}}buckets{{end}} served{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span>
       <span><strong>{{len .Users}}</strong> {{if eq (len .Users) 1}}user{{else}}users{{end}} with <strong>{{len .State.Keys}}</strong> {{if eq (len .State.Keys) 1}}key{{else}}keys{{end}}{{if .Missing}}, <span class="warn">{{count .Missing "user" "users"}} not found on the NAS</span>{{end}}</span>
     </div>
@@ -57,6 +61,7 @@
   {{- if not (or .NotServed .Missing .AnyNFS)}}
   <div class="attn"><span class="badge ok">All good</span><div class="text">Every bucket is served, and nothing needs a look.</div></div>
   {{- end}}
+  <div class="foot">{{if not .State.Backup}}Backup is off.<a class="push" href="{{.Path}}/backup">Set up backup</a>{{else}}{{with .LastBackup}}{{if .Err}}<span class="bad">The last backup failed.</span>{{else}}Last backup{{end}}<span class="mono push">{{.Time.Local.Format "2006-01-02 15:04:05 MST"}}</span>{{else}}No backup written since the app started.{{end}}{{end}}</div>
 </div>
 </div>
 <div>

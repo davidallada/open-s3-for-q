@@ -190,9 +190,9 @@ func usageSite(t *testing.T) *site {
 func TestConsoleSpacesShowUsage(t *testing.T) {
 	page := usageSite(t).start().adminClient(t).page("/spaces", `<th class="num">Share used</th>`)
 
-	// The cell after Buckets in the row of space.
+	// The used size, first in the row's one number cell, before what is free.
 	used := func(space string) string {
-		m := regexp.MustCompile(`edit=` + space + `">` + space + `</a></td>(?s:.*?)<td class="num">\d+</td>\s*<td class="num">([^<]*)</td>`).FindStringSubmatch(page)
+		m := regexp.MustCompile(`edit=` + space + `">` + space + `</a>(?s:.*?)<td class="num">([^<]*)`).FindStringSubmatch(page)
 		if m == nil {
 			t.Fatalf("no row for the space %s:\n%s", space, page)
 		}
@@ -346,7 +346,7 @@ func newFolderSite(t *testing.T) (*site, string) {
 func TestConsoleCreateBucketWithNoFreeFolderOffersANewOne(t *testing.T) {
 	s, _ := newFolderSite(t)
 	page := s.start().adminClient(t).page("/buckets?new=1&space=docs",
-		`<option value="/new">A new folder, named after the bucket</option>`, `<button class="btn pri">Create bucket</button>`)
+		`<option value="/new">A new folder, named after the bucket</option>`, `<button class="btn pri">`, `Create bucket</button>`)
 	if strings.Contains(page, "is free for a bucket") {
 		t.Error("the panel still says no folder is free")
 	}
@@ -960,6 +960,21 @@ func TestConsoleFailedRetryFromBucketPanelSaysWhy(t *testing.T) {
 	status, body, _ := failingRetry(t).submit("/buckets/retry", url.Values{"edit": {"bucket1"}})
 	if status != http.StatusInternalServerError || !retryErrInPanel.MatchString(body) || strings.Count(body, `role="alert"`) != 1 {
 		t.Errorf("failed Retry in the bucket panel = %d, want 500 and the error once, at the top of the panel:\n%s", status, body)
+	}
+}
+
+// Spaces says of each space whether its buckets are served.
+func TestConsoleSpacesShowWhetherTheirBucketsAreServed(t *testing.T) {
+	page := failingRetry(t).page("/spaces")
+	chip := func(space string) string {
+		m := regexp.MustCompile(`edit=` + space + `">` + space + `</a>(?s:.*?)<span class="badge[^"]*">(\d+ (?:not )?served|No buckets)</span>`).FindStringSubmatch(page)
+		if m == nil {
+			t.Fatalf("no row for the space %s:\n%s", space, page)
+		}
+		return m[1]
+	}
+	if missing, there := chip("bucket1-space"), chip("bucket2-space"); missing != "1 not served" || there != "1 served" {
+		t.Errorf("chips = %q and %q, want %q and %q", missing, there, "1 not served", "1 served")
 	}
 }
 

@@ -2,7 +2,7 @@
 {{template "pagehead" (dict "title" "Activity" "sub" "Changes made here and through the API, and buckets that stop or start being served. Newest first.")}}
 {{- if .Activity}}
 <div class="card">
-{{template "cardhead" (dict "label" (print (count (len .Activity) "entry" "entries") ", newest first") "search" "activity")}}
+{{template "cardhead" (dict "title" "Events" "sum" (print (count (len .Activity) "entry" "entries") ", newest first") "search" "activity")}}
 <div class="tblwrap">
 <table class="tbl" id="activity-table" data-pages>
   <thead><tr><th>When</th><th class="grow">What</th></tr></thead>
