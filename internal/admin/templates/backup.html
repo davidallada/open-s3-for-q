@@ -39,7 +39,7 @@
 <div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
 <form method="post" action="{{.Path}}/backup">
   <input type="hidden" name="set" value="1">
-  {{template "panelhead" (dict "close" .Here "title" $title "sub" "The state is encrypted with your password and written to the folder now, then every day and after every change.")}}
+  {{template "panelhead" (dict "close" .Here "icon" "backup" "title" $title "sub" "The state is encrypted with your password and written to the folder now, then every day and after every change.")}}
   <div class="dlg-b">
     {{- if not (or .ErrField (.Q.Has "off"))}}{{template "ferr" .}}{{end}}
     <div class="fgroup">
@@ -71,7 +71,7 @@
     <div class="dangerzone"><span class="sub">Turning the backup off stops new backups. Those already written stay in the folder.</span><a class="btn danger" href="{{.Path}}/backup?set=1&amp;off=1&amp;still=1">Turn off backup</a></div>
     {{- end}}
   </div>
-  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" $pri)}}
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" $pri "picon" "check")}}
 </form>
 </div></div>
 {{end}}

@@ -298,7 +298,7 @@ func TestConsoleChangeBackupKeepsThePassword(t *testing.T) {
 	browser := s.start().adminClient(t)
 	browser.done("/backup", setUp())
 
-	browser.page("/backup?set=1", panelTitle("Change backup"), `<option value="Docs/s3-backups" selected>Docs/s3-backups</option>`, `value="30"`, "Left empty, the password stays as it is.", `<button class="btn pri">Save backup</button>`)
+	browser.page("/backup?set=1", panelTitle("Change backup"), `<option value="Docs/s3-backups" selected>Docs/s3-backups</option>`, `value="30"`, "Left empty, the password stays as it is.", `<button class="btn pri">`, "Save backup</button>")
 	change := url.Values{"set": {"1"}, "folder": {"Docs/s3-backups"}, "keep": {"7"}}
 	if page := browser.done("/backup", change); !strings.Contains(page, "Backup saved.") {
 		t.Errorf("the page after Save backup does not say so:\n%s", page)

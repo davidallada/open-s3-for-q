@@ -2,9 +2,9 @@
 {{template "pagehead" (dict "title" "Buckets" "sub" "A bucket is a folder in a space, served over S3. Removing a bucket stops serving it, and its folder and files stay in the share." "pri" "Create bucket" "href" (and .State.Spaces (print .Path "/buckets?new=1")) "icon" "add")}}
 {{- if .Buckets}}
 <div class="card">
-<div class="cardh row">
-  <span class="lbl">{{count (len .Buckets) "bucket" "buckets"}}{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span>
-  <form method="get" action="{{.Path}}/buckets" class="row push">
+<div class="cardh row"><h2 class="h2">Buckets</h2><span class="lbl">{{count (len .Buckets) "bucket" "buckets"}}{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span><span class="lbl push">Objects are plain files in the share</span></div>
+<div class="srow">
+  <form method="get" action="{{.Path}}/buckets" class="row">
     <label class="row" for="in"><span class="flabel">Space</span></label>
     <select class="field" id="in" name="in" data-submit="filter-show">
       <option value="">All spaces</option>
@@ -31,6 +31,9 @@
 {{template "pager"}}
 </div>
 </div>
+<div class="card">
+  <div class="attn">{{if .NotServed}}<span class="badge bad">{{count .NotServed "bucket is" "buckets are"}} not served</span><div class="text">The reason is in its row. A bucket comes back by itself at the next retry once the cause is fixed.</div>{{else}}<span class="badge ok">All served</span><div class="text">Every bucket is served.</div>{{end}}</div>
+</div>
 {{- else}}
 {{if .State.Spaces}}{{template "empty" (dict "title" "No buckets yet" "sub" "A bucket is a folder in a space." "pri" "Create bucket" "href" (print .Path "/buckets?new=1"))}}
 {{- else}}{{template "empty" (dict "title" "No buckets yet" "sub" "A bucket is a folder in a space. Register a space first." "pri" "Register space" "href" (print .Path "/spaces?new=1"))}}{{end}}
@@ -40,7 +43,7 @@
 {{- else}}{{with .Bucket (.Q.Get "edit")}}
 {{- $badge := "ok"}}{{$state := "Served"}}{{if .Closed}}{{$badge = "bad"}}{{$state = "Not served"}}{{end}}
 <div class="scrim panel{{if $.Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
-  {{template "panelhead" (dict "close" $.Here "title" .Name "sub" (print "Bucket in the space " .Space) "badge" $badge "state" $state)}}
+  {{template "panelhead" (dict "close" $.Here "icon" "inventory-2" "title" .Name "sub" (print "Bucket in the space " .Space) "badge" $badge "state" $state)}}
   <div class="dlg-b">
     {{if not ($.Q.Has "remove")}}{{template "ferr" $}}{{end}}
     {{- if .Closed}}
@@ -74,12 +77,12 @@
 <form method="post" action="{{.Path}}/buckets">
   <button class="vh" tabindex="-1" aria-hidden="true">Create bucket</button>
   <input type="hidden" name="new" value="1">
-  {{template "panelhead" (dict "close" .Here "title" "Create bucket")}}
+  {{template "panelhead" (dict "close" .Here "icon" "inventory-2" "title" "Create bucket")}}
   <div class="dlg-b">
     {{template "ferr" .}}
     <div class="fgroup">
       <label class="flabel" for="name">Name</label>
-      <input class="field" id="name" name="name" value="{{.Q.Get "name"}}" placeholder="for example loki-chunks" autocomplete="off" aria-describedby="name-hint" data-bucketname autofocus>
+      <input class="field mono" id="name" name="name" value="{{.Q.Get "name"}}" placeholder="for example loki-chunks" autocomplete="off" aria-describedby="name-hint" data-bucketname autofocus>
       <span class="fhint" id="name-hint">3 to 63 characters: lower-case letters, digits, hyphens and single dots.</span>
       <span class="ferr" data-nameerr hidden>Use 3 to 63 lower-case letters, digits, hyphens and single dots, starting and ending with a letter or digit. Clients cannot reach a bucket with other characters.</span>
     </div>
@@ -103,7 +106,7 @@
     </div>
     {{with $sp}}<p class="banner note"><span>Files will be in the folder you pick, in <span class="mono">{{.Path}}</span>. Every user of the space {{.Name}} can use the bucket.</span></p>{{end}}
   </div>
-  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Create bucket")}}
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Create bucket" "picon" "add")}}
 </form>
 </div></div>
 {{end}}

@@ -143,6 +143,7 @@ type spaceView struct {
 	NFS        bool   // its share can be written over NFS
 	Used, Free string // of its filesystem; empty while the share is away
 	Buckets    []string
+	NotServed  int // of its buckets
 	used, free uint64
 	fs         syscall.Fsid
 }
@@ -239,6 +240,17 @@ func (v *view) KeyCount(user string) int {
 		return len(u.Keys)
 	}
 	return 0
+}
+
+// KeysOff counts the keys that are turned off: Users' summary.
+func (v *view) KeysOff() int {
+	n := 0
+	for _, k := range v.State.Keys {
+		if k.Off {
+			n++
+		}
+	}
+	return n
 }
 
 // Reach names the buckets a key of user can be given access to.
@@ -424,7 +436,7 @@ func (s *server) fill(r *http.Request, v *view) error {
 	if v.Page == "overview" || v.Page == "activity" {
 		v.Activity = s.history.List()
 	}
-	if v.Page == "backup" {
+	if v.Page == "backup" || v.Page == "overview" {
 		v.LastBackup = s.lastBackup()
 	}
 	v.State = s.stateWithoutSecrets()
@@ -448,9 +460,12 @@ func (s *server) fill(r *http.Request, v *view) error {
 		if sp := v.Space(b.Space); sp != nil {
 			sp.Buckets = append(sp.Buckets, b.Name)
 			bv.Path, bv.Users = filepath.Join(sp.Path, b.Dir), sp.Users
+			if bv.Closed != "" {
+				sp.NotServed++
+			}
 		}
 		v.Buckets = append(v.Buckets, bv)
-		if closed[b.Name] != "" {
+		if bv.Closed != "" {
 			v.NotServed++
 		}
 	}

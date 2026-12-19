@@ -20,10 +20,11 @@
 {{- else}}
 <nav class="side" aria-label="Sections">
   <div class="brand">{{template "sym" "deployed-code"}}<div><div class="brandname">Open S3 for Q</div><div class="lbl">S3 on your NAS shares</div></div></div>
-  <div class="status"><span class="dot{{if .NotServed}} warn{{end}}" aria-hidden="true"></span><span>{{if .Buckets}}{{.Served}} of {{len .Buckets}} buckets served{{else}}No buckets yet{{end}}</span></div>
+  <div class="status"><span class="dot{{if or .NotServed (not .Buckets)}} warn{{end}}" aria-hidden="true"></span><span>{{if .Buckets}}{{.Served}} of {{len .Buckets}} buckets served{{else}}No buckets yet{{end}}</span></div>
   {{- range pages}}
   <a class="nav{{if eq .Name $.Page}} on{{end}}" href="{{$.Path}}{{.Path}}"{{if eq .Name $.Page}} aria-current="page"{{end}}>{{template "icon" .Name}}{{.Title}}{{if and (eq .Name "buckets") $.NotServed}}<span class="badge bad push" aria-label="{{count $.NotServed "bucket" "buckets"}} not served">{{$.NotServed}}</span>{{end}}</a>
   {{- end}}
+  <div class="ver lbl mono">{{.Version}}</div>
 </nav>
 <main class="main"><div class="col">
   {{with .Error}}<p class="banner bad" role="alert">{{.}}</p>{{end}}
@@ -60,17 +61,19 @@
 {{/* The search over a table: a field with the search icon, shown once the script unhides its input. The table's name: "users" filters users-table. */}}
 {{define "search"}}<label class="field search">{{template "sym" "search"}}<input type="search" aria-label="Search {{.}}" placeholder="Search {{.}}" data-filter="{{.}}-table" hidden></label>{{end}}
 
-{{/* The head of a table's card: what it lists, then its search. dict: label, search (the table's name). Buckets' head is inline, as it holds the space filter. */}}
-{{define "cardhead"}}<div class="cardh row"><span class="lbl">{{.label}}</span><span class="push">{{template "search" .search}}</span></div>{{end}}
+{{/* The head of a table's card: its title, a summary, a hint on the right, then the search in a row of its own.
+   dict: title, sum, search (the table's name); hint, optional. Buckets' is inline, as its search row holds the space filter. */}}
+{{define "cardhead"}}<div class="cardh row"><h2 class="h2">{{.title}}</h2><span class="lbl">{{.sum}}</span>{{with .hint}}<span class="lbl push">{{.}}</span>{{end}}</div>
+<div class="srow">{{template "search" .search}}</div>{{end}}
 
 {{/* What goes in an empty table, and the action that fills it. dict: title, sub; pri and href, optional. */}}
 {{define "empty"}}<div class="tblwrap"><div class="empty"><h2 class="h2">{{.title}}</h2><p class="sub">{{.sub}}</p>{{with .pri}}<a class="btn pri" href="{{$.href}}">{{.}}</a>{{end}}</div></div>{{end}}
 
-{{/* The head of a panel. dict: close, the page to go back to; title; sub, optional (Create bucket has none); mono, a path after sub, optional; badge, a badge's class, and state, its word, optional. */}}
-{{define "panelhead"}}<div class="dlg-h"><div class="grow">{{if .badge}}<div class="row"><h2 class="h2" id="dlg-title">{{.title}}</h2><span class="badge {{.badge}}">{{.state}}</span></div>{{else}}<h2 class="h2" id="dlg-title">{{.title}}</h2>{{end}}{{with .sub}}<p class="sub">{{.}}{{with $.mono}} <span class="mono">{{.}}</span>{{end}}</p>{{end}}</div>{{template "close" .close}}</div>{{end}}
+{{/* The head of a panel. dict: close, the page to go back to; title; icon, optional; sub, optional (Create bucket has none); mono, a path after sub, optional; badge, a badge's class, and state, its word, optional. */}}
+{{define "panelhead"}}<div class="dlg-h">{{with .icon}}{{template "dlgicon" .}}{{end}}<div class="grow">{{if .badge}}<div class="row"><h2 class="h2" id="dlg-title">{{.title}}</h2><span class="badge {{.badge}}">{{.state}}</span></div>{{else}}<h2 class="h2" id="dlg-title">{{.title}}</h2>{{end}}{{with .sub}}<p class="sub">{{.}}{{with $.mono}} <span class="mono">{{.}}</span>{{end}}</p>{{end}}</div>{{template "close" .close}}</div>{{end}}
 
-{{/* The foot of a panel's form: the secondary, a link back to close, then the primary. dict: close, sec; pri, optional. */}}
-{{define "formfoot"}}<div class="dlg-f"><a class="btn" href="{{.close}}" data-close>{{.sec}}</a>{{with .pri}}<button class="btn pri">{{.}}</button>{{end}}</div>{{end}}
+{{/* The foot of a panel's form: the secondary, a link back to close, then the primary. dict: close, sec; pri and its icon picon, optional. */}}
+{{define "formfoot"}}<div class="dlg-f"><a class="btn" href="{{.close}}" data-close>{{.sec}}</a>{{with .pri}}<button class="btn pri">{{with $.picon}}{{template "sym" .}}{{end}}{{.}}</button>{{end}}</div>{{end}}
 
 {{/* A yes or no on a removal or revoke. dict: v, the view; action, the form's path; field and value, what it posts; edit, the item whose panel it opened from, optional (Keep goes back to it, else to the list);
    panel, that panel's query parameter, optional: "edit" unless it says (Users' is "user"); title, body, note (the side effects); keep, the Keep link's label; del, the button's label, none when it cannot be done yet. */}}
@@ -93,7 +96,7 @@
 {{/* A value with a Copy button, which the script shows. dict: id, value. */}}
 {{define "copy"}}<span class="mono code grow" id="{{.id}}">{{.value}}</span><button type="button" class="btn sm" data-copy="{{.id}}" hidden>Copy</button>{{end}}
 
-{{/* The S3 addresses, each a copy field under its label: Overview's head and About's card. */}}
+{{/* The S3 addresses, each a copy field under its label: About's card. Overview's are cards (endpointcards). */}}
 {{define "endpoints"}}
     {{- if not .Endpoint}}
     {{template "noaddress"}}
@@ -104,6 +107,28 @@
     <div><div class="lbl">On the network</div><div class="row">{{template "copy" (dict "id" "endpoint" "value" .Endpoint)}}</div></div>
     {{- end}}
 {{- end}}
+
+{{/* Overview's S3 addresses, a card each, with what a client needs; on the first run each is on standby. */}}
+{{define "endpointcards"}}{{$sb := not (or .State.Spaces .State.Keys)}}
+{{- if not .Endpoint}}{{template "noaddress"}}
+{{- else}}<div class="eps">
+  {{- if .HTTPEndpoint}}
+  {{- template "epcard" (dict "icon" "lock" "title" "Encrypted, HTTPS" "badge" (and (not $sb) "ok") "state" (or (and $sb "Standby") "Recommended") "id" "endpoint" "value" .Endpoint "hint" "Clients need this NAS's certificate as their CA bundle.")}}
+  {{- template "epcard" (dict "icon" "lan" "title" "On the network, plain HTTP" "badge" (and (not $sb) "warn") "state" (or (and $sb "Standby") "Unencrypted") "id" "endpoint-http" "value" .HTTPEndpoint "hint" "No setup. Use it on a network you trust.")}}
+  {{- else}}
+  {{- template "epcard" (dict "icon" "lan" "title" "On the network" "state" (and $sb "Standby") "id" "endpoint" "value" .Endpoint)}}
+  {{- end}}
+</div>{{end}}
+{{- end}}
+
+{{/* One address card. dict: icon, title, id, value; badge (its class) and state (its word), and hint, optional. */}}
+{{define "epcard"}}
+  <div class="card ep"><div class="row">{{template "dlgicon" .icon}}<h2 class="h2">{{.title}}</h2>{{with .state}}<span class="badge{{with $.badge}} {{.}}{{end}} push">{{.}}</span>{{end}}</div>
+    <div class="row">{{template "copy" (dict "id" .id "value" .value)}}</div>{{with .hint}}<p class="lbl">{{.}}</p>{{end}}</div>
+{{- end}}
+
+{{/* A panel's or a card's icon, in a tile. */}}
+{{define "dlgicon"}}<span class="dlg-i">{{template "sym" .}}</span>{{end}}
 
 {{/* In place of an S3 address when the NAS's own address cannot be found. */}}
 {{define "noaddress"}}<p class="banner bad">The NAS's network address was not found, so no S3 address can be shown. Give the NAS a default gateway in its network settings, then reload this page.</p>{{end}}

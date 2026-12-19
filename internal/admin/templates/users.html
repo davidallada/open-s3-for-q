@@ -2,7 +2,8 @@
 {{template "pagehead" (dict "title" "Users and keys" "sub" "An S3 identity is a NAS user. A key stops working when its user is deleted on the NAS." "pri" "Add NAS user" "href" (print .Path "/users?add=1") "icon" "person-add")}}
 {{- if .Users}}
 <div class="card">
-{{template "cardhead" (dict "label" (count (len .Users) "NAS user" "NAS users") "search" "users")}}
+{{- $sum := print (count (len .Users) "NAS user" "NAS users") " · " (count (len .State.Keys) "key" "keys")}}{{with .KeysOff}}{{$sum = print $sum ", " . " turned off"}}{{end}}
+{{template "cardhead" (dict "title" "NAS users" "sum" $sum "hint" "Showing a secret is recorded in Activity" "search" "users")}}
 <div class="tblwrap">
 <table class="tbl users" id="users-table" data-pages>
   <thead><tr><th>NAS user</th><th>State</th><th class="grow">Spaces</th><th class="num">Keys</th><th class="num">Actions</th></tr></thead>
@@ -34,7 +35,7 @@
 {{- with .Key (.Q.Get "revoke")}}
 {{- $name := .AccessKey}}{{if .Label}}{{$name = print "\"" .Label "\""}}{{end}}
 {{- $used := index $.LastUsed .AccessKey}}{{$when := "Never used"}}{{if not $used.IsZero}}{{$when = print "Last used " ($used.Local.Format "2006-01-02 15:04")}}{{end}}
-{{template "confirm" (dict "v" $ "action" "/keys/revoke" "field" "revoke" "value" .AccessKey "panel" "user" "edit" ($.Q.Get "user") "title" (printf "Revoke the key %s?" $name) "body" (printf `The key %s of %s stops working at once. A client that still uses it gets "access denied". A revoked key cannot be brought back; you would create a new one.` .AccessKey .User) "note" (printf "Created %s. %s. The other keys of %s are not changed." (.Created.Format "2006-01-02") $when .User) "keep" "Keep key" "del" "Revoke key")}}
+{{template "confirm" (dict "v" $ "action" "/keys/revoke" "field" "revoke" "value" .AccessKey "panel" "user" "edit" ($.Q.Get "user") "title" (printf "Revoke the key %s?" $name) "body" (printf `The key %s of %s stops working at once. A client that still uses it gets "access denied". A revoked key cannot be brought back; you would create a new one. If you may need it again, turn it off instead.` .AccessKey .User) "note" (printf "Created %s. %s. The other keys of %s are not changed." (.Created.Format "2006-01-02") $when .User) "keep" "Keep key" "del" "Revoke key")}}
 {{- else with .User (.Q.Get "remove")}}
 {{- $note := print .Name " has no keys."}}{{if .Keys}}{{$note = "Keys that will be revoked: "}}{{range $i, $k := .Keys}}{{if $i}}{{$note = print $note ", "}}{{end}}{{$note = print $note (or $k.Label $k.AccessKey)}}{{end}}{{$note = print $note "."}}{{end}}
 {{template "confirm" (dict "v" $ "action" "/users/remove" "field" "remove" "value" .Name "panel" "user" "edit" ($.Q.Get "user") "title" (printf "Remove the user %s?" .Name) "body" (printf "%s is taken off every space, and its keys are revoked. Revoked keys cannot be brought back. The NAS account and all files stay as they are." .Name) "note" $note "keep" "Keep user" "del" "Remove user")}}
@@ -46,7 +47,7 @@
 {{- $badge := "ok"}}{{$state := "Active"}}{{if $u.Missing}}{{$badge = "bad"}}{{$state = "Not found on the NAS"}}{{end}}
 {{- $sub := "NAS user on no space"}}{{with $u.Spaces}}{{$sub = print "NAS user on the space " (join . ", ")}}{{if gt (len .) 1}}{{$sub = print "NAS user on the spaces " (join . ", ")}}{{end}}{{end}}
 <div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
-  {{template "panelhead" (dict "close" .Here "title" $u.Name "sub" $sub "badge" $badge "state" $state)}}
+  {{template "panelhead" (dict "close" .Here "icon" "person" "title" $u.Name "sub" $sub "badge" $badge "state" $state)}}
   <div class="dlg-b">
     {{- if not (or (.Key (.Q.Get "revoke")) (.User (.Q.Get "remove")))}}{{template "ferr" .}}{{end}}
     <div>
@@ -74,7 +75,7 @@
 <div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
 <form method="post" action="{{.Path}}/users">
   <input type="hidden" name="add" value="1">
-  {{template "panelhead" (dict "close" .Here "title" "Add NAS user" "sub" "Pick an account that exists on the NAS. Accounts are made in the QTS Control Panel, not here.")}}
+  {{template "panelhead" (dict "close" .Here "icon" "person-add" "title" "Add NAS user" "sub" "Pick an account that exists on the NAS. Accounts are made in the QTS Control Panel, not here.")}}
   <div class="dlg-b">
     {{template "ferr" .}}
   {{- if not .State.Spaces}}
@@ -108,7 +109,7 @@
     <label class="opt plain"><input type="checkbox" name="firstkey" value="1"{{if or (not .Posted) (.Q.Has "firstkey")}} checked{{end}}>Create a first key right after adding</label>
   {{- end}}
   </div>
-  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" (and .State.Spaces "Add NAS user"))}}
+  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" (and .State.Spaces "Add NAS user") "picon" "person-add")}}
 </form>
 </div></div>
 {{end}}
@@ -121,7 +122,7 @@
 <form method="post" action="{{.Path}}/keys">
   <input type="hidden" name="key" value="{{$u.Name}}">
   {{- with .Q.Get "user"}}<input type="hidden" name="user" value="{{.}}">{{end}}
-  <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">Create key for {{$u.Name}}</h2><p class="sub">{{with .Reach $u.Name}}{{if eq (len .) 1}}This key can work in the bucket <strong>{{index . 0}}</strong>, because {{$u.Name}} is a user of its space.{{else}}This key can work in the buckets <strong>{{join . ", "}}</strong>, because {{$u.Name}} is a user of their spaces.{{end}}{{else}}This key will not work in any bucket yet: {{$u.Name}} is not a user of a space that has one.{{end}}</p></div>{{template "close" $back}}</div>
+  <div class="dlg-h">{{template "dlgicon" "key"}}<div class="grow"><h2 class="h2" id="dlg-title">Create key for {{$u.Name}}</h2><p class="sub">{{with .Reach $u.Name}}{{if eq (len .) 1}}This key can work in the bucket <strong>{{index . 0}}</strong>, because {{$u.Name}} is a user of its space.{{else}}This key can work in the buckets <strong>{{join . ", "}}</strong>, because {{$u.Name}} is a user of their spaces.{{end}}{{else}}This key will not work in any bucket yet: {{$u.Name}} is not a user of a space that has one.{{end}}</p></div>{{template "close" $back}}</div>
   <div class="dlg-b">
     <div class="fgroup">
       <label class="flabel" for="label">Label <span class="fopt">(optional)</span></label>
@@ -131,7 +132,7 @@
     </div>
     {{template "accessfields" (dict "v" . "user" $u.Name "form" (.AccessForm nil))}}
   </div>
-  {{template "formfoot" (dict "close" $back "sec" "Cancel" "pri" "Create key")}}
+  {{template "formfoot" (dict "close" $back "sec" "Cancel" "pri" "Create key" "picon" "key")}}
 </form>
 </div></div>
 {{end}}
@@ -143,12 +144,12 @@
 <div class="scrim panel{{if .Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
 <form method="post" action="{{.Path}}/keys/access">
   <input type="hidden" name="access" value="{{$k.AccessKey}}">
-  {{template "panelhead" (dict "close" $back "title" (print "Access of the key " $name) "sub" (print "A key of " $k.User ". The change is in effect at once."))}}
+  {{template "panelhead" (dict "close" $back "icon" "tune" "title" (print "Access of the key " $name) "sub" (print "A key of " $k.User ". The change is in effect at once; the secret stays the same."))}}
   <div class="dlg-b">
     {{template "ferr" .}}
     {{template "accessfields" (dict "v" . "user" $k.User "form" (.AccessForm $k))}}
   </div>
-  {{template "formfoot" (dict "close" $back "sec" "Cancel" "pri" "Save")}}
+  {{template "formfoot" (dict "close" $back "sec" "Cancel" "pri" "Save" "picon" "check")}}
 </form>
 </div></div>
 {{end}}
@@ -185,9 +186,9 @@
 <div class="scrim panel{{if $.Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
   {{- if $.Shown}}
   {{- $name := .AccessKey}}{{if .Label}}{{$name = print "\"" .Label "\""}}{{end}}
-  <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">Secret of the key {{$name}}</h2><p class="sub">A key of {{.User}}. Each time a secret is shown, Activity records it.</p></div></div>
+  <div class="dlg-h">{{template "dlgicon" "key"}}<div class="grow"><h2 class="h2" id="dlg-title">Secret of the key {{$name}}</h2><p class="sub">A key of {{.User}}. Each time a secret is shown, Activity records it.</p></div></div>
   {{- else}}
-  <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">New key for {{.User}}</h2>
+  <div class="dlg-h">{{template "dlgicon" "key"}}<div class="grow"><h2 class="h2" id="dlg-title">New key for {{.User}}</h2>
     <p class="banner warn">{{template "sym" "warning"}}<span>Save the secret now. Later it can be shown again from the user's panel, and each time Activity records it.</span></p></div></div>
   {{- end}}
   <div class="dlg-b">
