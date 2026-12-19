@@ -118,7 +118,7 @@
 <form method="post" action="{{.Path}}/keys">
   <input type="hidden" name="key" value="{{$u.Name}}">
   {{- with .Q.Get "user"}}<input type="hidden" name="user" value="{{.}}">{{end}}
-  <div class="dlg-h">{{template "close" $back}}<div class="grow"><h2 class="h2" id="dlg-title">Create key for {{$u.Name}}</h2><p class="sub">{{with .Reach $u.Name}}{{if eq (len .) 1}}This key can work in the bucket <strong>{{index . 0}}</strong>, because {{$u.Name}} is a user of its space.{{else}}This key can work in the buckets <strong>{{join . ", "}}</strong>, because {{$u.Name}} is a user of their spaces.{{end}}{{else}}This key will not work in any bucket yet: {{$u.Name}} is not a user of a space that has one.{{end}}</p></div></div>
+  <div class="dlg-h"><div class="grow"><h2 class="h2" id="dlg-title">Create key for {{$u.Name}}</h2><p class="sub">{{with .Reach $u.Name}}{{if eq (len .) 1}}This key can work in the bucket <strong>{{index . 0}}</strong>, because {{$u.Name}} is a user of its space.{{else}}This key can work in the buckets <strong>{{join . ", "}}</strong>, because {{$u.Name}} is a user of their spaces.{{end}}{{else}}This key will not work in any bucket yet: {{$u.Name}} is not a user of a space that has one.{{end}}</p></div>{{template "close" $back}}</div>
   <div class="dlg-b">
     <div class="fgroup">
       <label class="flabel" for="label">Label <span class="fopt">(optional)</span></label>

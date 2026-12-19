@@ -9,7 +9,9 @@ CGO_ENABLED=0 go build -trimpath -o qpkg/x86_64/open-s3-for-q ./cmd/open-s3-for-
 # The QDK installs shared/ into the app's folder beside the binary. The notices are made from the
 # same build list as the binary (CGO_ENABLED=0 here too), and fail the build when a module has no license.
 CGO_ENABLED=0 go run ./scripts/third-party-notices ./cmd/open-s3-for-q \
-    'IBM Plex (internal/admin/static/fonts), SIL Open Font License 1.1' internal/admin/static/fonts/LICENSE.txt \
+    'Mulish (internal/admin/static/fonts), SIL Open Font License 1.1' internal/admin/static/fonts/Mulish-OFL.txt \
+    'Instrument Sans (internal/admin/static/fonts), SIL Open Font License 1.1' internal/admin/static/fonts/InstrumentSans-OFL.txt \
+    'Source Code Pro (internal/admin/static/fonts), SIL Open Font License 1.1' internal/admin/static/fonts/SourceCodePro-OFL.txt \
     >qpkg/shared/THIRD_PARTY_NOTICES
 cp LICENSE NOTICE qpkg/shared/
 

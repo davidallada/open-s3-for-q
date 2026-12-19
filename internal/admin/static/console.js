@@ -129,14 +129,14 @@
     sync();
   });
 
-  // Closing a right-hand panel slides it out before the page changes.
+  // Closing a panel fades it out before the page changes.
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.addEventListener('click', function (e) {
     var link = e.target.closest('a[data-close]'), panel = link && link.closest('.panel');
     if (!panel || still || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     panel.classList.add('out');
-    setTimeout(function () { location.href = link.href; }, 200);
+    setTimeout(function () { location.href = link.href; }, 150); // --t-out in console.css
   });
 
   // Escape closes the container on top: a confirm over a panel goes back to the panel.

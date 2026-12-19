@@ -185,7 +185,7 @@ func (v *view) ShowErr() string {
 
 // Still reports whether the open panel was open before this page load (a
 // refused form, a link back to it, or the new key that replaces the Create key
-// panel it was made in), so it does not slide in again.
+// panel it was made in), so it does not animate in again.
 func (v *view) Still() bool { return v.Posted || v.NewKey != nil || v.Q.Has("still") }
 
 func (v *view) Served() int { return len(v.Buckets) - v.NotServed }
@@ -775,7 +775,7 @@ func (s *server) addUser(r *http.Request, _ *view) (url.Values, error) {
 		return nil, err
 	}
 	if f.Has("firstkey") {
-		// The Create key panel takes the place of the Add NAS user panel: it does not slide in again.
+		// The Create key panel takes the place of the Add NAS user panel: it does not animate in again.
 		return url.Values{"key": {name}, "still": {"1"}}, nil
 	}
 	return done("user-added", name), nil
@@ -866,7 +866,7 @@ func (s *server) revokeKey(r *http.Request, _ *view) (url.Values, error) {
 		return nil, err
 	}
 	next := done("key-revoked", name)
-	// Back in the user's panel the key is gone from its list. The panel was open: it does not slide in again.
+	// Back in the user's panel the key is gone from its list. The panel was open: it does not animate in again.
 	if user := r.PostForm.Get("user"); user != "" {
 		next.Set("user", user)
 		next.Set("still", "1")
@@ -883,7 +883,7 @@ func (s *server) retry(r *http.Request, _ *view) (url.Values, error) {
 	if err != nil {
 		return nil, sentence("Retried, but %w. Fix that, then Retry again.", err)
 	}
-	// Back in the bucket's panel its state says how it went. The panel was open: it does not slide in again.
+	// Back in the bucket's panel its state says how it went. The panel was open: it does not animate in again.
 	if bucket := r.PostForm.Get("edit"); bucket != "" {
 		return url.Values{"edit": {bucket}, "still": {"1"}}, nil
 	}
