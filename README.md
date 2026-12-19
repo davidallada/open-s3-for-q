@@ -74,8 +74,9 @@ refused.
 
 Requests on 7074 are signed, so the secret key is never sent, but nothing is encrypted: object
 data, metadata and access key IDs cross the network in clear. Use 7070 where you can. To trust the
-certificate, copy `<state>/tls/cert.pem` off the NAS (the console's About page shows the state
-path) and give it to the client as its CA bundle, for example `AWS_CA_BUNDLE=nas-s3.pem`. To use
+certificate, download it from the HTTPS address card on the console's Overview, or copy
+`<state>/tls/cert.pem` off the NAS (the console's About page shows the state path), and give it to
+the client as its CA bundle, for example `AWS_CA_BUNDLE=nas-s3.pem`. To use
 your own certificate, replace `cert.pem` and `key.pem` and restart the app. Details:
 [Architecture, packaging](docs/architecture.md#9-packaging-r12).
 

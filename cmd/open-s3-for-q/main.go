@@ -87,6 +87,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 			return fmt.Errorf("-listen-http %q: %w", *listenHTTP, err)
 		}
 	}
+	var metricsPort string
+	if *metricsListen != "" {
+		var err error
+		if _, metricsPort, err = net.SplitHostPort(*metricsListen); err != nil {
+			return fmt.Errorf("-metrics-listen %q: %w", *metricsListen, err)
+		}
+	}
 	// The backend changes the working directory, so relative paths are fixed now.
 	for _, path := range []*string{stateDir, tlsCert, tlsKey} {
 		if *path != "" {
@@ -192,7 +199,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		if *tlsCert != "" {
 			scheme = "https"
 		}
-		mux.Handle("/", admin.New(reg, nas, *stateDir, apply, requestBackup, lastBackup.Load, gw.ClosedBuckets, ids.LastUsed, history, admin.S3{Scheme: scheme, Port: port, HTTPPort: plainPort, Region: region}))
+		mux.Handle("/", admin.New(reg, nas, *stateDir, apply, requestBackup, lastBackup.Load, gw.ClosedBuckets, ids.LastUsed, history, admin.S3{Scheme: scheme, Port: port, HTTPPort: plainPort, Region: region, CertFile: *tlsCert, MetricsPort: metricsPort}))
 		// Plain HTTP: browsers reach it through the NAS's web server, which has the certificate.
 		srv, err := serveHTTP(*adminListen, "console and admin API", mux)
 		if err != nil {

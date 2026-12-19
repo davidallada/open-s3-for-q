@@ -3,17 +3,21 @@ package main
 import (
 	"bytes"
 	"crypto/tls"
+	"encoding/pem"
 	"encoding/xml"
 	"io"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"github.com/davidallada/open-s3-for-q/internal/admin"
 	"github.com/davidallada/open-s3-for-q/internal/testcert"
 )
 
@@ -125,6 +129,75 @@ func TestConsoleShowsBothEndpoints(t *testing.T) {
 	https, plain := startTLSGateway(t, newSite(t))
 	httpsURL, plainURL := consoleURLs(https, plain)
 	https.adminClient(t).page("/", httpsURL+"<", plainURL+"<")
+}
+
+// servedCertificate is the certificate the gateway's HTTPS port presents.
+func servedCertificate(t *testing.T, g running) []byte {
+	t.Helper()
+	resp, err := g.httpClient().Get(g.endpoint() + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.TLS.PeerCertificates[0].Raw
+}
+
+// Overview links the certificate the HTTPS port presents, as a file a client takes as its CA bundle.
+func TestConsoleDownloadsTheCertificate(t *testing.T) {
+	https, _ := startTLSGateway(t, newSite(t))
+	browser := https.adminClient(t)
+	browser.page("/", `href="`+admin.Path+`/certificate"`)
+
+	resp, body := browser.send(browser.request("GET", "/certificate", nil))
+	block, rest := pem.Decode([]byte(body))
+	if resp.StatusCode != http.StatusOK || block == nil || !bytes.Equal(block.Bytes, servedCertificate(t, https)) || len(bytes.TrimSpace(rest)) != 0 {
+		t.Fatalf("GET /certificate = %d:\n%s\nwant 200 and the certificate the HTTPS port presents", resp.StatusCode, body)
+	}
+	if got, want := resp.Header.Get("Content-Disposition"), `attachment; filename="nas-s3.pem"`; got != want {
+		t.Errorf("Content-Disposition = %q, want %q", got, want)
+	}
+}
+
+// A certificate file that also holds the private key gives the certificate only.
+func TestCertificateDownloadLeavesOutTheKey(t *testing.T) {
+	s := newSite(t)
+	dir := t.TempDir()
+	certFile, keyFile, ca, err := testcert.Write(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, _ := os.ReadFile(certFile)
+	key, _ := os.ReadFile(keyFile)
+	both := filepath.Join(dir, "both.pem")
+	if err := os.WriteFile(both, append(cert, key...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gw := launch(t, s.stateDir, s.nas, ca, "-tls-cert", both, "-tls-key", keyFile)
+
+	if _, body := gw.adminClient(t).get("/certificate"); body != string(cert) {
+		t.Fatalf("GET /certificate =\n%s\nwant the certificate alone:\n%s", body, cert)
+	}
+}
+
+// The certificate is given only to a browser logged in to the NAS as an administrator.
+func TestCertificateNeedsTheNASLogin(t *testing.T) {
+	https, _ := startTLSGateway(t, newSite(t))
+	stranger := https.adminClient(t)
+	stranger.sid = ""
+
+	if status, body := stranger.get("/certificate"); status != http.StatusUnauthorized || strings.Contains(body, "CERTIFICATE") {
+		t.Fatalf("GET /certificate without a session = %d:\n%s\nwant 401 and no certificate", status, body)
+	}
+}
+
+// S3 over plain HTTP alone has no certificate: no link, and nothing at its address.
+func TestNoCertificateWithoutTLS(t *testing.T) {
+	browser := newSite(t).start().adminClient(t)
+	_, overview := browser.get("/")
+	status, _ := browser.get("/certificate")
+	if strings.Contains(overview, "/certificate") || status != http.StatusNotFound {
+		t.Fatalf("without TLS: Overview links the certificate %v, GET /certificate = %d; want no link and 404", strings.Contains(overview, "/certificate"), status)
+	}
 }
 
 // Requests on the plain port are counted with those on the HTTPS port.

@@ -10,6 +10,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -53,6 +54,11 @@ type S3 struct {
 	// the NAS by IP, which no CA certificate names; empty when there is none.
 	HTTPPort string
 	Region   string
+	// CertFile holds the certificate the HTTPS port presents, which the console gives clients as
+	// their CA bundle; empty without TLS.
+	CertFile string
+	// MetricsPort serves Prometheus metrics; empty when they are off.
+	MetricsPort string
 }
 
 type server struct {
@@ -189,6 +195,9 @@ func New(reg *registry.Registry, nas platform.Platform, stateDir string, apply f
 	}
 	// The stylesheet and the script hold no data, so they need no session.
 	mux.Handle("GET /static/", http.FileServerFS(files))
+	if s.s3.CertFile != "" {
+		mux.HandleFunc("GET /certificate", s.certificate)
+	}
 	for _, p := range pages {
 		pattern := "GET " + p.Path
 		if p.Path == "/" {
@@ -265,6 +274,34 @@ func status(err error) int {
 // sentence is an error the console shows the owner as it is: a capital first and a full stop last,
 // unlike Go's own error style, so its format is not a literal of fmt.Errorf.
 func sentence(format string, args ...any) error { return fmt.Errorf(format, args...) }
+
+// certificate gives the certificate the HTTPS port presents, as the file a client takes as its CA
+// bundle. Only its CERTIFICATE blocks: a file that holds the private key too must not give it away.
+func (s *server) certificate(w http.ResponseWriter, r *http.Request) {
+	admin, err := s.isAdmin(r)
+	var data []byte
+	if err == nil && !admin {
+		err = httpError{http.StatusUnauthorized, sentence("Log in to the NAS as an administrator first.")}
+	}
+	if err == nil {
+		data, err = os.ReadFile(s.s3.CertFile)
+	}
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	var certs []byte
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		if block.Type == "CERTIFICATE" {
+			certs = append(certs, pem.EncodeToMemory(block)...)
+		}
+	}
+	w.Header().Set("Content-Type", "application/x-pem-file")
+	w.Header().Set("Content-Disposition", `attachment; filename="nas-s3.pem"`)
+	if _, err := w.Write(certs); err != nil {
+		slog.Warn("write certificate failed", slog.Any("err", err))
+	}
+}
 
 // respond answers an API client with JSON.
 func respond(w http.ResponseWriter, out any, err error) {

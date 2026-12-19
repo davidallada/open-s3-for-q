@@ -365,7 +365,8 @@ machine.
 
 S1 metrics are on a third listener, plain HTTP, that serves only `GET /metrics` in Prometheus's
 text format, with no login (it holds no secret). It is off unless `-metrics-listen <host:port>` is
-set; the package sets `:7072`, so Prometheus reaches it over the network. The numbers come from one fiber middleware
+set; the package sets `:7072`, so Prometheus reaches it over the network. The console's Overview
+shows the address, at the NAS's own address like the S3 ones. The numbers come from one fiber middleware
 (`internal/metrics`) that the S3 server runs before its routes (`embedgw.Config.S3Options`,
 `s3api.WithMiddleware`). That middleware cannot see the S3 action: versitygw 1.11.0 hands the
 action only to a `metrics.Manager`, which embedgw builds itself from StatsD settings
@@ -427,10 +428,12 @@ none for HEAD. The Go runtime's and the process's own metrics (`go_*`, `process_
 - Both servers keep connections alive (`KeepAlive`, `s3api.WithKeepAlive`). versitygw leaves it
   off by default, which answers every request with `Connection: close`, so each request paid a
   new TCP and TLS handshake.
-- A client that connects directly trusts the certificate. Copy it off the NAS as `admin` (uid 0;
-  the state directory is root's alone, and the console's About page shows its path, for example
-  `/share/<volume>_DATA/.open-s3-for-q`):
-  `ssh admin@<nas> cat <state>/tls/cert.pem > nas-s3.pem`, and give that file to the client as
+- A client that connects directly trusts the certificate. The HTTPS address card on Overview
+  downloads it as `nas-s3.pem` (`GET /open-s3-for-q/certificate`, for an administrator's session,
+  with the file's CERTIFICATE blocks only, so a file that also holds the key does not give it
+  away). Or copy it off the NAS as `admin` (uid 0; the state directory is root's alone, and the
+  console's About page shows its path, for example `/share/<volume>_DATA/.open-s3-for-q`):
+  `ssh admin@<nas> cat <state>/tls/cert.pem > nas-s3.pem`. Give that file to the client as
   its CA bundle, for example `AWS_CA_BUNDLE=nas-s3.pem` for the AWS CLI and SDKs, or
   `OS3Q_COMPAT_CA_FILE` for the compat tests. The certificate names only the addresses the NAS
   had when it was made; for a new one, remove both files, restart, and copy it again.
