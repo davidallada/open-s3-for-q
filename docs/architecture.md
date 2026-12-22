@@ -79,13 +79,16 @@ QPKG. We do not write or patch the S3 protocol or the file backend ([decision 3]
   `*.inprogress` directory under each bucket's `.sgwtmp` back to `<uploadId>` and delete orphaned
   temp files there. Tested by hand on the NAS: the retried Complete then produces the correct object. Remove this when upstream fixes the issue.
   A kill during AbortMultipartUpload leaves `<uploadId>.aborting`, which versitygw hides and never
-  deletes; we delete it at the same moment. Two rules keep the
-  recovery itself safe (both found by review, both tested):
+  deletes; we delete it at the same moment. Three rules keep the
+  recovery itself safe (all tested):
   - If the object is already there and carries this upload's ID, the kill came after the object
     was published. The directory is then removed, not restored: restored, a late retry would write
     the old bytes over a newer object.
   - Recovery deletes as root in folders users can write to, so below the bucket's own link it
     follows no symlink.
+  - A bucket can close and open again while a request that began before still runs. While any write
+    to the bucket is under way its temp files stay, as does the upload a running Complete holds
+    (`registeredBucketsOnly` in `internal/gateway/buckets.go` counts them).
 - **Abandoned uploads are aborted (S2).** Once an hour a loop in our binary lists each served
   bucket's multipart uploads through the backend (`ListMultipartUploads`) and calls
   `AbortMultipartUpload` for each one that no part has reached for `-abort-uploads-after`, 24 h by

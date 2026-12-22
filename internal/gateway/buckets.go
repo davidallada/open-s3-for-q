@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/versity/versitygw/auth"
 	"github.com/versity/versitygw/backend"
@@ -134,13 +135,30 @@ func (registeredBucketsOnly) DeleteBucket(context.Context, string) error {
 // one just before it puts the finished object in place (lockObjectPublish in backend/posix/objlock.go).
 
 func (r registeredBucketsOnly) PutObject(ctx context.Context, input s3response.PutObjectInput) (s3response.PutObjectOutput, error) {
+	defer r.g.begin(write{bucket: aws.ToString(input.Bucket)})()
 	return r.Backend.PutObject(context.WithoutCancel(ctx), input)
 }
 
 func (r registeredBucketsOnly) CopyObject(ctx context.Context, input s3response.CopyObjectInput) (s3response.CopyObjectOutput, error) {
+	defer r.g.begin(write{bucket: aws.ToString(input.Bucket)})()
 	return r.Backend.CopyObject(context.WithoutCancel(ctx), input)
 }
 
 func (r registeredBucketsOnly) CompleteMultipartUpload(ctx context.Context, input *s3.CompleteMultipartUploadInput) (s3response.CompleteMultipartUploadResult, string, error) {
+	defer r.g.begin(write{bucket: aws.ToString(input.Bucket)})()
+	defer r.g.begin(write{aws.ToString(input.Bucket), aws.ToString(input.UploadId)})()
 	return r.Backend.CompleteMultipartUpload(context.WithoutCancel(ctx), input)
+}
+
+// These two and the three above keep files in the bucket's staging directory, which
+// recoverInterrupted must leave alone meanwhile.
+
+func (r registeredBucketsOnly) UploadPart(ctx context.Context, input *s3.UploadPartInput) (*s3.UploadPartOutput, error) {
+	defer r.g.begin(write{bucket: aws.ToString(input.Bucket)})()
+	return r.Backend.UploadPart(ctx, input)
+}
+
+func (r registeredBucketsOnly) UploadPartCopy(ctx context.Context, input *s3.UploadPartCopyInput) (s3response.CopyPartResult, error) {
+	defer r.g.begin(write{bucket: aws.ToString(input.Bucket)})()
+	return r.Backend.UploadPartCopy(ctx, input)
 }

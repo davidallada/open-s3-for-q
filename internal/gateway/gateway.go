@@ -37,6 +37,9 @@ type Gateway struct {
 	keys   map[string][]string // bucket name -> the access keys its policy names
 	closed map[string]string   // bucket name -> why it is not served
 	stuck  map[string]bool     // bucket name -> still linked to a folder the registry no longer gives it
+
+	writesMu sync.Mutex // not mu: Apply holds that one while it works on the disk
+	writes   map[write]int
 }
 
 // Open opens the backend with no bucket served yet. adminKey is the
@@ -93,7 +96,7 @@ func Open(stateDir, adminKey string, reservedDirs []string, event func(string)) 
 	if err != nil {
 		return nil, fmt.Errorf("open posix backend on %s: %w", linkDir, err)
 	}
-	return &Gateway{linkDir: linkDir, adminKey: adminKey, be: be, event: event, open: map[string]string{}}, nil
+	return &Gateway{linkDir: linkDir, adminKey: adminKey, be: be, event: event, open: map[string]string{}, writes: map[write]int{}}, nil
 }
 
 // Backend is what the S3 server serves.
@@ -146,7 +149,7 @@ func (g *Gateway) Apply(ctx context.Context, current func() registry.State) erro
 		if g.open[name] == folder || stuck[name] {
 			continue
 		}
-		if err := recoverInterrupted(name, folder); err != nil {
+		if err := g.recoverInterrupted(name, folder); err != nil {
 			closed[name] = err.Error()
 			continue
 		}

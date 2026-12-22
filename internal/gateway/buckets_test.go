@@ -3,10 +3,12 @@ package gateway
 import (
 	"context"
 	"errors"
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/versity/versitygw/auth"
 	"github.com/versity/versitygw/backend"
 	"github.com/versity/versitygw/s3response"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -376,40 +378,84 @@ func TestAnOwnerOrPolicyThatCannotBeReadIsWritten(t *testing.T) {
 	}
 }
 
-// noted remembers whether the context of its last write was cancelled.
+// noted remembers whether the context of its last write was cancelled, and what g then counted as under way.
 type noted struct {
 	backend.Backend
-	err error
+	g      *Gateway
+	err    error
+	writes map[write]int
 }
 
+func (n *noted) note(ctx context.Context) { n.err, n.writes = ctx.Err(), maps.Clone(n.g.writes) }
+
 func (n *noted) PutObject(ctx context.Context, _ s3response.PutObjectInput) (s3response.PutObjectOutput, error) {
-	n.err = ctx.Err()
+	n.note(ctx)
 	return s3response.PutObjectOutput{}, nil
 }
 
 func (n *noted) CopyObject(ctx context.Context, _ s3response.CopyObjectInput) (s3response.CopyObjectOutput, error) {
-	n.err = ctx.Err()
+	n.note(ctx)
 	return s3response.CopyObjectOutput{}, nil
 }
 
 func (n *noted) CompleteMultipartUpload(ctx context.Context, _ *s3.CompleteMultipartUploadInput) (s3response.CompleteMultipartUploadResult, string, error) {
-	n.err = ctx.Err()
+	n.note(ctx)
 	return s3response.CompleteMultipartUploadResult{}, "", nil
+}
+
+func (n *noted) UploadPart(ctx context.Context, _ *s3.UploadPartInput) (*s3.UploadPartOutput, error) {
+	n.note(ctx)
+	return nil, nil
+}
+
+func (n *noted) UploadPartCopy(ctx context.Context, _ *s3.UploadPartCopyInput) (s3response.CopyPartResult, error) {
+	n.note(ctx)
+	return s3response.CopyPartResult{}, nil
 }
 
 // A stop cancels the requests under way and waits for them: the ones that store an object do so.
 func TestAStopDoesNotCancelAWrite(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	be := &noted{}
-	r := registeredBucketsOnly{Backend: be}
+	be := &noted{g: &Gateway{writes: map[write]int{}}}
+	r := registeredBucketsOnly{be, be.g}
 	for name, write := range map[string]func(){
 		"PutObject":               func() { r.PutObject(ctx, s3response.PutObjectInput{}) },
 		"CopyObject":              func() { r.CopyObject(ctx, s3response.CopyObjectInput{}) },
-		"CompleteMultipartUpload": func() { r.CompleteMultipartUpload(ctx, nil) },
+		"CompleteMultipartUpload": func() { r.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{}) },
 	} {
 		if write(); be.err != nil {
 			t.Errorf("%s was given a context with %v", name, be.err)
+		}
+	}
+}
+
+// Every request that keeps files in the staging directory counts as under way, for as long as it runs.
+func TestWritesAreCountedWhileTheyRun(t *testing.T) {
+	be := &noted{g: &Gateway{writes: map[write]int{}}}
+	r := registeredBucketsOnly{be, be.g}
+	ctx, b := t.Context(), aws.String("b")
+	one := map[write]int{{bucket: "b"}: 1}
+	for name, tc := range map[string]struct {
+		request func()
+		want    map[write]int
+	}{
+		"PutObject":      {func() { r.PutObject(ctx, s3response.PutObjectInput{Bucket: b}) }, one},
+		"CopyObject":     {func() { r.CopyObject(ctx, s3response.CopyObjectInput{Bucket: b}) }, one},
+		"UploadPart":     {func() { r.UploadPart(ctx, &s3.UploadPartInput{Bucket: b}) }, one},
+		"UploadPartCopy": {func() { r.UploadPartCopy(ctx, &s3.UploadPartCopyInput{Bucket: b}) }, one},
+		"CompleteMultipartUpload": {
+			func() {
+				r.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{Bucket: b, UploadId: aws.String("up")})
+			},
+			map[write]int{{bucket: "b"}: 1, {"b", "up"}: 1},
+		},
+	} {
+		if tc.request(); !maps.Equal(be.writes, tc.want) {
+			t.Errorf("during %s the writes under way are %v; want %v", name, be.writes, tc.want)
+		}
+		if len(be.g.writes) != 0 {
+			t.Errorf("after %s the writes under way are %v; want none", name, be.g.writes)
 		}
 	}
 }

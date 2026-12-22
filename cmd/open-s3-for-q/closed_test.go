@@ -11,6 +11,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+
+	"github.com/davidallada/open-s3-for-q/internal/registry"
 )
 
 // A bucket whose leftovers cannot be repaired is closed. It must not keep
@@ -93,6 +95,21 @@ func TestBucketWhoseShareComesBackIsRepairedBeforeItOpens(t *testing.T) {
 	if status, body := httpGet(t, gw.admin, "/readyz"); status != http.StatusOK {
 		t.Errorf("/readyz = %d %q after the bucket opened again, want 200", status, body)
 	}
+}
+
+// A bucket that closes and opens again while an upload to it is under way stores that upload: the
+// repair at the opening leaves its temp file alone.
+func TestAnUploadOutlivesAClosedBucket(t *testing.T) {
+	s := newSite(t)
+	folder := s.addBucket("bucket1", "alice")
+	key := s.addUser(localUser("alice"))
+	gw := s.start()
+	browser := gw.adminClient(t)
+	finish := slowUpload(t, gw, key, "bucket1", folder)
+
+	browser.must("DELETE", "/api/v1/buckets/bucket1", nil, nil)
+	browser.must("POST", "/api/v1/buckets", registry.Bucket{Name: "bucket1", Space: "bucket1-space", Dir: "folder"}, nil)
+	finish()
 }
 
 // A removed bucket whose link could not be removed is still served. The timer

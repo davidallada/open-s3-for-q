@@ -59,6 +59,8 @@ behavior.
 - Requests signed with a user's key no longer wait while a change in the console is written to disk.
 - A bucket whose link in the state folder was deleted by hand is served again after 30 seconds. It
   stayed closed until a restart.
+- An upload that is under way while its bucket is closed and opened again is stored. The repair at
+  the opening deleted its temporary file, and the client got an error.
 - The service's start fails when another server already answers on the console's port. App Center
   showed the app as running while the new server had ended.
 - A start at boot and one from App Center wait for each other. The script runs under two names

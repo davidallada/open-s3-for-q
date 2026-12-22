@@ -46,7 +46,7 @@ func TestRecoverInterrupted(t *testing.T) {
 
 	// The second run of each finds nothing to do and must not fail.
 	for _, bucket := range []string{"b", "linked", "empty-bucket", "b", "linked"} {
-		if err := recoverInterrupted(bucket, filepath.Join(root, bucket)); err != nil {
+		if err := new(Gateway).recoverInterrupted(bucket, filepath.Join(root, bucket)); err != nil {
 			t.Fatalf("%s: %v", bucket, err)
 		}
 	}
@@ -72,6 +72,50 @@ func TestRecoverInterrupted(t *testing.T) {
 	}
 }
 
+// A bucket can close and open again while requests that began before are under way. Their files stay
+// as they are, and what an interrupted Complete left is still repaired.
+func TestRecoverInterruptedLeavesTheFilesOfWritesUnderWay(t *testing.T) {
+	folder := t.TempDir()
+	multipart := filepath.Join(folder, ".sgwtmp", "multipart", "k")
+	for _, d := range []string{"up1.etag-1.inprogress", "up2.etag-1.inprogress"} {
+		if err := os.MkdirAll(filepath.Join(multipart, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	temps := []string{filepath.Join(folder, ".sgwtmp", "abc.123"), filepath.Join(multipart, "def.456")}
+	for _, f := range temps {
+		if err := os.WriteFile(f, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
+
+	g := &Gateway{writes: map[write]int{}}
+	ended := g.begin(write{bucket: "b"})
+	completed := g.begin(write{"b", "up1"})
+	if err := g.recoverInterrupted("b", folder); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(temps[0]) || !exists(temps[1]) {
+		t.Error("the temp files of a write under way were removed")
+	}
+	if !exists(filepath.Join(multipart, "up1.etag-1.inprogress")) {
+		t.Error("an upload was taken from the Complete that assembles it")
+	}
+	if !exists(filepath.Join(multipart, "up2")) {
+		t.Error("an upload that no Complete holds was not restored")
+	}
+
+	completed()
+	ended()
+	if err := g.recoverInterrupted("b", folder); err != nil {
+		t.Fatal(err)
+	}
+	if exists(temps[0]) || exists(temps[1]) || !exists(filepath.Join(multipart, "up1")) {
+		t.Error("with no write under way, the leftovers were not repaired")
+	}
+}
+
 func TestRecoverInterruptedRefusesToOverwrite(t *testing.T) {
 	root := t.TempDir()
 	for _, d := range []string{"b/.sgwtmp/multipart/k/up1", "b/.sgwtmp/multipart/k/up1.etag-1.inprogress"} {
@@ -79,7 +123,7 @@ func TestRecoverInterruptedRefusesToOverwrite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := recoverInterrupted("b", filepath.Join(root, "b")); err == nil {
+	if err := new(Gateway).recoverInterrupted("b", filepath.Join(root, "b")); err == nil {
 		t.Fatal("recoverInterrupted returned nil, want an error when both names exist")
 	}
 }
@@ -92,7 +136,7 @@ func TestRecoverInterruptedRefusesAMissingFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"missing", "file"} {
-		if err := recoverInterrupted(name, filepath.Join(root, name)); err == nil {
+		if err := new(Gateway).recoverInterrupted(name, filepath.Join(root, name)); err == nil {
 			t.Errorf("recoverInterrupted(%s) returned nil, want an error", name)
 		}
 	}
@@ -112,7 +156,7 @@ func TestRecoverInterruptedNamesTheFolderItCouldNotRepair(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(staging, 0o755) })
-	err := recoverInterrupted("b", folder)
+	err := new(Gateway).recoverInterrupted("b", folder)
 	if err == nil || !strings.Contains(err.Error(), "its folder "+folder+" could not be repaired") {
 		t.Errorf("recoverInterrupted = %v, want an error that names %s", err, folder)
 	}
@@ -139,7 +183,7 @@ func TestRecoveryDoesNotFollowLinks(t *testing.T) {
 			if err := os.Symlink(bucket, filepath.Join(root, "b")); err != nil {
 				t.Fatal(err)
 			}
-			if err := recoverInterrupted("b", filepath.Join(root, "b")); err != nil {
+			if err := new(Gateway).recoverInterrupted("b", filepath.Join(root, "b")); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := os.Stat(precious); err != nil {
@@ -173,7 +217,7 @@ func TestRecoveryLeavesLinkTargetsOutsideTheBucket(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := recoverInterrupted("b", bucket); err != nil {
+	if err := new(Gateway).recoverInterrupted("b", bucket); err != nil {
 		t.Fatal(err)
 	}
 
