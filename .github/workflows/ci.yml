@@ -63,7 +63,7 @@ jobs:
           go-version-file: go.mod
           cache: false # this job builds only actionlint
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
-      # The runner has python3 but no pip, so zizmor comes as its release binary, checked by hash.
+      # zizmor comes as its release binary: one file, checked by hash.
       - name: zizmor
         env:
           ZIZMOR_VERSION: 1.32.0
@@ -108,6 +108,7 @@ jobs:
       - name: service script, linted and run against the binary
         run: |
           shellcheck -s sh qpkg/shared/open-s3-for-q.sh test/qpkg/service_test.sh scripts/build-qpkg.sh qpkg/package_routines scripts/repo-xml.sh scripts/prepare-release.sh
+          shellcheck scripts/configure-github-repo.sh # bash
           sh test/qpkg/service_test.sh qpkg/x86_64/open-s3-for-q
       # App Center reads repository.xml from main, so it must name the version qpkg.cfg builds.
       # Only <cachechk>, the time it was made, may differ.
