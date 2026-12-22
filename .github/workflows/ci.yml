@@ -8,7 +8,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A group keeps one waiting run and cancels the others. So a push to main has a group of its own:
+  # every commit there gets its result, which a release needs.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
