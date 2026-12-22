@@ -51,7 +51,8 @@ in two steps:
 
 Pushing the tag `v<QPKG_VER>`, or making a release with that tag in GitHub, also starts
 `release.yml`. A draft release starts nothing until it is published. Every way, a tag that does not
-match `QPKG_VER` fails the run, and so does a commit that is not on `main` or did not pass CI there.
+match `QPKG_VER` fails the run, and so does a commit that is not on `main` or did not pass CI there,
+or a draft release for the version.
 
 One test needs root, because only root can give a file to another user. It skips otherwise, and CI
 runs it under `sudo`:

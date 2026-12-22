@@ -66,7 +66,9 @@ jobs:
           (cd out && sha256sum ./*.qpkg > SHA256SUMS)
           # A release made by hand in GitHub is already there; it only lacks the package. Without
           # --clobber, a package that is already published is never replaced.
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+          if draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2> /dev/null); then
+            # The package would go up, and nobody could download it.
+            [ "$draft" = false ] || { echo "::error::The release $TAG is a draft. Publish it or delete it. If that starts no new run, start this one again"; exit 1; }
             gh release upload "$TAG" --repo "$REPO" out/*.qpkg out/SHA256SUMS
           else
             # From Run workflow the tag does not exist yet: --target makes it at this commit, with the
