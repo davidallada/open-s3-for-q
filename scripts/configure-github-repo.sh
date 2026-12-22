@@ -65,7 +65,7 @@ upsert_ruleset() {
     fi
 
     local existing_id
-    existing_id=$(gh api "repos/${REPO}/rulesets" --jq ".[] | select(.name == \"${name}\") | .id" | head -n 1 || true)
+    existing_id=$(gh api "repos/${REPO}/rulesets" --jq ".[] | select(.name == \"${name}\") | .id" | head -n 1)
 
     if [[ -n "${existing_id}" ]]; then
         echo "Updating ruleset '${name}' (id=${existing_id})..."
@@ -95,7 +95,7 @@ JSON
 TOPICS_JSON='{"names":["qnap","quts-hero","qpkg","s3","object-storage","versitygw","go","zfs"]}'
 
 if [[ "${DRY_RUN}" == "true" ]]; then
-    echo "[dry-run] PATCH repos/${REPO}: description, delete_branch_on_merge=true, secret_scanning + push_protection=enabled"
+    echo "[dry-run] PATCH repos/${REPO}: ${REPO_PATCH_JSON}"
     echo "[dry-run] PUT repos/${REPO}/topics: ${TOPICS_JSON}"
     echo "[dry-run] PUT repos/${REPO}/private-vulnerability-reporting"
     echo "[dry-run] PUT repos/${REPO}/vulnerability-alerts"
@@ -115,7 +115,7 @@ fi
 
 # 2. GitHub Actions hardening (SHA pinning, read-only default token, fork PR approval)
 if [[ "${DRY_RUN}" == "true" ]]; then
-    echo "[dry-run] PUT repos/${REPO}/actions/permissions (sha_pinning_required=true)"
+    echo "[dry-run] PUT repos/${REPO}/actions/permissions (enabled=true, allowed_actions=all, sha_pinning_required=true)"
     echo "[dry-run] PUT repos/${REPO}/actions/permissions/workflow (default_workflow_permissions=read, can_approve_pull_request_reviews=false)"
     echo "[dry-run] PUT repos/${REPO}/actions/permissions/fork-pr-contributor-approval (approval_policy=all_external_contributors)"
 else
