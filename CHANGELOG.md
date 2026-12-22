@@ -23,6 +23,9 @@ behavior.
 - Overview shows each S3 address in a card with what a client needs, and the last backup; the first
   run says nothing is served yet. Spaces shows its buckets' state, panels carry icons, and the
   version is at the foot of the navigation.
+- The API refuses `PUT /api/v1/keys/{access_key}/off` without `off`, and
+  `PUT /api/v1/spaces/{name}/users` without `users`, with 400. Such a request turned the key on, or
+  took every user off the space. `"off": false` and `"users": []` still do.
 
 ### Fixed
 
@@ -80,6 +83,36 @@ behavior.
   there, and a run under one took away the lock of the other.
 - The package's `THIRD_PARTY_NOTICES` also has the licenses of code that a module copied from another
   project, which are in a folder below the module's top. Three copyright holders were missing.
+- A failure of the state folder is answered as the server's (500). Registering a space, creating a
+  bucket and setting up the backup answered 400, as if the request were wrong.
+- A bucket's panel no longer counts a key that is turned off as one that reaches the bucket.
+- When the NAS cannot list its shares or its user accounts, the console says so in a sentence. It
+  showed the error of the program behind it as it was.
+- Adding a NAS user to several spaces saves them all in one change, or none. A save that failed on a
+  later space left the ones before it saved, but not in effect and not in Activity.
+- Activity names only the spaces a NAS user was not on before. It also named the ones the user was
+  already on.
+- Change backup no longer ignores what is typed in "Password again" while "Password" is empty. It
+  said "Backup saved." and kept the old password.
+- A key's "Created" date is in local time, like "Last used" beside it. It was in UTC, so a key could
+  look used the day before it was made.
+- Create key marks the "Label" field as wrong only when the label is. It did so for every refusal,
+  such as an access choice with no bucket.
+- When "Turn off" or "Turn on" of a key fails, the user's panel stays open and says why. It closed,
+  and the reason was on the page behind it.
+- "Dismiss" on a message closes only the message. It also closed the panel under it.
+- After a change of the backup folder, the Backup page shows the full path of the last backup's
+  file. It showed the file of the old folder beside the new folder.
+- The browser loads the console's styles, script and fonts once, not on every page: about 173 KB. It
+  still asks on every page whether they changed, so an upgrade's files are used at once.
+- The searches and filters match an item's name, and the path under it. They also matched buttons and
+  states, some of them hidden, so "ad" kept every user under "Add a user". A search no longer finds a
+  row by its other columns, such as a bucket by its state or its space's users.
+- Buckets says "No buckets in this space" when the space picked has none. It said that nothing
+  matches the search, with nothing searched.
+- Escape in a search or filter field that has text clears the text. In a panel it closed the panel,
+  and what was ticked was lost. In an empty field it still closes the panel.
+- Overview no longer scrolls sideways in a window narrower than about 450 px.
 
 ## [0.5.5] - 2026-12-19
 

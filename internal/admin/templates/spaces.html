@@ -117,7 +117,7 @@
       <div class="row"><legend class="flabel">Add a user</legend><input class="field grow" type="search" aria-label="Search NAS accounts" placeholder="Search NAS accounts" data-filter="cands" hidden></div>
       <div class="mlist cands" id="cands">
         {{- range .Accounts}}{{if not (has $sp.Users .)}}
-        <div class="mrow" data-row><label><input type="checkbox" name="users" value="{{.}}"{{if $.Ticked . false}} checked{{end}}><span>{{.}}</span></label><span class="badge" data-new hidden>New</span>{{with $.KeyCount .}}<span class="lbl">{{count . "key" "keys"}}</span>{{end}}<button type="button" class="btn sm danger" data-remove hidden>Remove</button><button type="button" class="btn sm" data-add hidden>Add</button></div>
+        <div class="mrow" data-row><label><input type="checkbox" name="users" value="{{.}}"{{if $.Ticked . false}} checked{{end}}><span class="name">{{.}}</span></label><span class="badge" data-new hidden>New</span>{{with $.KeyCount .}}<span class="lbl">{{count . "key" "keys"}}</span>{{end}}<button type="button" class="btn sm danger" data-remove hidden>Remove</button><button type="button" class="btn sm" data-add hidden>Add</button></div>
         {{- end}}{{end}}
       </div>
     </fieldset>

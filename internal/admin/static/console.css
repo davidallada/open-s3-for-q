@@ -58,7 +58,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .grid.about{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
 .grid.about .wide{grid-column:1/-1}
 /* Overview's S3 addresses, a card each. */
-.eps{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:var(--sp-4)}
+.eps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--sp-4)}
 .ep{padding:var(--sp-3) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-2)}
 
 /* Type */
@@ -144,7 +144,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .cardh{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--rule)}
 .attn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);padding:var(--sp-2) var(--sp-4);border-bottom:1px solid var(--rule2)}
 .attn:last-child{border-bottom:0}
-.attn .text{flex:1 1 320px}
+.attn .text{flex:1 1 320px;overflow-wrap:anywhere}
 .banner{display:flex;align-items:center;gap:10px;padding:10px var(--sp-3);border:1px solid transparent;border-radius:var(--r-md);font-size:var(--fs-2)}
 .banner.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
 .banner.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent);color:var(--bad)}
@@ -158,7 +158,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .stepn{width:26px;height:26px;border-radius:13px;border:1px solid var(--rule3);background:var(--sel);color:var(--acc);display:flex;align-items:center;justify-content:center;font:700 var(--fs-2) var(--head);flex:none}
 .cardh:last-child{border-bottom:0}
 /* Overview: two columns of cards when the main area has room for them */
-.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:var(--sp-5);align-items:start}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--sp-5);align-items:start}
 .split>div{display:flex;flex-direction:column;gap:var(--sp-5);min-width:0}
 /* How full a filesystem is. A meter, as the policy forbids the inline style a width would need. */
 meter{appearance:none;flex:1 1 100%;height:6px;border:0;border-radius:var(--r-sm);background:var(--sel)}

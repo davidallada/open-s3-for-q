@@ -12,7 +12,7 @@
   // Paging: 10 rows at a time, over the rows the search leaves.
   var size = 10;
   function page(table, to) {
-    var pager = table.parentNode.querySelector('[data-pager]');
+    var pager = table.parentNode.querySelector('[data-pager]'), search = document.querySelector('[data-filter="' + table.id + '"]');
     var rows = all('[data-row]', table).filter(function (r) { return !r.dataset.out; });
     var last = Math.max(0, Math.ceil(rows.length / size) - 1);
     var p = Math.min(Math.max(to, 0), last);
@@ -23,7 +23,8 @@
     show(pager, true);
     pager.querySelector('[data-pagetext]').textContent = rows.length
       ? (p * size + 1) + ' to ' + Math.min(rows.length, (p + 1) * size) + ' of ' + rows.length
-      : 'Nothing matches the search';
+      // With nothing searched, only Buckets' space filter leaves a table empty.
+      : search.value.trim() !== '' ? 'Nothing matches the search' : 'No buckets in this space';
     show(pager.querySelector('[data-prev]').parentNode, last > 0);
     pager.querySelector('[data-prev]').disabled = p === 0;
     pager.querySelector('[data-next]').disabled = p === last;
@@ -36,14 +37,14 @@
     pager.querySelector('[data-next]').addEventListener('click', function () { page(table, +table.dataset.page + 1); });
   });
 
-  // Filter as you type: rows whose text does not match are left out.
+  // Filter as you type: rows whose name does not match are left out. Activity's rows have none, and match by all their text.
   all('[data-filter]').forEach(function (input) {
     var target = document.getElementById(input.dataset.filter);
     if (!target) return;
     input.addEventListener('input', function () {
       var q = input.value.trim().toLowerCase();
       all('[data-row]', target).forEach(function (r) {
-        var out = q !== '' && r.textContent.toLowerCase().indexOf(q) < 0;
+        var out = q !== '' && (r.querySelector('.name') || r).textContent.toLowerCase().indexOf(q) < 0;
         if (out) r.dataset.out = '1'; else delete r.dataset.out;
         r.hidden = out;
       });
@@ -139,9 +140,14 @@
     setTimeout(function () { location.href = link.href; }, 150); // --t-out in console.css
   });
 
-  // Escape closes the container on top: a confirm over a panel goes back to the panel.
+  // Escape clears a filter that has text. Else it closes the container on top: a confirm over a panel goes back to the panel.
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (e.target.matches('[data-filter]') && e.target.value !== '') {
+      e.target.value = '';
+      e.target.dispatchEvent(new Event('input'));
+      return;
+    }
     var close = all('.scrim a[data-close]').pop();
     if (close) close.click();
   });

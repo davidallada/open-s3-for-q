@@ -9,6 +9,7 @@ package admin
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -41,9 +42,10 @@ var sessionCookies = []string{"NAS_SID", "QTS_SSID"}
 
 // BackupResult is how the last backup of the state directory went, for the console to show.
 type BackupResult struct {
-	Time time.Time
-	File string // its name in the backup folder; empty when it was not written
-	Err  error
+	Time   time.Time
+	Folder string // where it went, which is not the folder set now once that is changed
+	File   string // its name in Folder; empty when it was not written
+	Err    error
 }
 
 // S3 is how clients reach the S3 side, for the console to show.
@@ -117,6 +119,9 @@ func New(reg *registry.Registry, nas platform.Platform, stateDir string, apply f
 			if err := read(r, &in); err != nil {
 				return nil, err
 			}
+			if in.Users == nil {
+				return nil, refuse(`The request has no "users". Send the whole list of the space's users; an empty list takes every user off.`)
+			}
 			return nil, s.setSpaceUsers(r.PathValue("name"), in.Users)
 		},
 		"DELETE /api/v1/spaces/{name}": func(r *http.Request) (any, error) {
@@ -169,12 +174,15 @@ func New(reg *registry.Registry, nas platform.Platform, stateDir string, apply f
 		},
 		"PUT /api/v1/keys/{access_key}/off": func(r *http.Request) (any, error) {
 			var in struct {
-				Off bool `json:"off"`
+				Off *bool `json:"off"`
 			}
 			if err := read(r, &in); err != nil {
 				return nil, err
 			}
-			return nil, s.setKeyOff(r.PathValue("access_key"), in.Off)
+			if in.Off == nil {
+				return nil, refuse(`The request has no "off". Send true to turn the key off, or false to turn it on.`)
+			}
+			return nil, s.setKeyOff(r.PathValue("access_key"), *in.Off)
 		},
 		"DELETE /api/v1/keys/{access_key}": func(r *http.Request) (any, error) {
 			return nil, s.revoke(r.PathValue("access_key"))
@@ -194,8 +202,16 @@ func New(reg *registry.Registry, nas platform.Platform, stateDir string, apply f
 			respond(w, out, err)
 		})
 	}
-	// The stylesheet and the script hold no data, so they need no session.
-	mux.Handle("GET /static/", http.FileServerFS(files))
+	// The stylesheet and the script hold no data, so they need no session. The browser keeps each file,
+	// but asks every time whether it is still the one here, so it never uses one from before an upgrade.
+	static := http.FileServerFS(files)
+	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
+		if data, err := files.ReadFile(strings.TrimPrefix(r.URL.Path, "/")); err == nil {
+			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		static.ServeHTTP(w, r)
+	})
 	if s.s3.CertFile != "" {
 		mux.HandleFunc("GET /certificate", s.certificate)
 	}
@@ -255,6 +271,15 @@ type httpError struct {
 }
 
 func (e httpError) Error() string { return e.err.Error() }
+
+// badRequest is err as a refusal of what the request asked for, unless it has a status of its own:
+// a failure of ours, found while the request was checked.
+func badRequest(err error) error {
+	if _, ok := errors.AsType[httpError](err); ok {
+		return err
+	}
+	return httpError{http.StatusBadRequest, err}
+}
 
 func status(err error) int {
 	if err == nil {
@@ -395,7 +420,7 @@ func (s *server) change(edit func() (string, error)) error {
 
 func (s *server) addSpace(sp registry.Space) error {
 	if err := s.checkSpaceDir(sp.Path); err != nil {
-		return httpError{http.StatusBadRequest, err}
+		return badRequest(err)
 	}
 	return s.change(func() (string, error) {
 		return fmt.Sprintf("Space %s registered, at %s", sp.Name, sp.Path), s.reg.AddSpace(sp)
@@ -511,7 +536,7 @@ func (s *server) addBucket(b registry.Bucket) error {
 		// An unknown space is AddBucket's to refuse.
 		if space, ok := state.Space(b.Space); ok {
 			if err := s.checkBucketFolder(state, space, b.Dir); err != nil {
-				return "", httpError{http.StatusBadRequest, err}
+				return "", badRequest(err)
 			}
 		}
 		return fmt.Sprintf("Bucket %s created, on the folder %s of the space %s", b.Name, b.Dir, b.Space), s.reg.AddBucket(b)

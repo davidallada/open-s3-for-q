@@ -2,6 +2,7 @@ package admin
 
 import (
 	"cmp"
+	"context"
 	"embed"
 	"errors"
 	"fmt"
@@ -192,6 +193,17 @@ func (v *view) ShowErr() string {
 // panel it was made in), so it does not animate in again.
 func (v *view) Still() bool { return v.Posted || v.NewKey != nil || v.Q.Has("still") }
 
+// Dismiss is this page without the message after a change: an open panel stays open.
+func (v *view) Dismiss() string {
+	q := maps.Clone(v.Q)
+	q.Del("done")
+	q.Del("name")
+	if len(q) == 0 {
+		return v.Here
+	}
+	return v.Here + "?" + q.Encode()
+}
+
 func (v *view) Served() int { return len(v.Buckets) - v.NotServed }
 
 func (v *view) AnyNFS() bool {
@@ -274,7 +286,7 @@ func (v *view) Reach(user string) []string {
 	return names
 }
 
-// BucketKeys counts the keys of user that reach the bucket.
+// BucketKeys counts the keys of user that reach the bucket. One that is turned off reaches none.
 func (v *view) BucketKeys(user, bucket string) int {
 	u, b := v.User(user), v.Bucket(bucket)
 	if u == nil || b == nil {
@@ -282,7 +294,7 @@ func (v *view) BucketKeys(user, bucket string) int {
 	}
 	n := 0
 	for _, k := range u.Keys {
-		if v.State.Level(k, b.Bucket) != "" {
+		if !k.Off && v.State.Level(k, b.Bucket) != "" {
 			n++
 		}
 	}
@@ -534,11 +546,11 @@ func (s *server) fill(r *http.Request, v *view) error {
 
 	switch q := v.Q; {
 	case v.Page == "spaces" && q.Has("new"):
-		shares, err := s.nas.Shares(ctx)
+		shares, err := s.shares(ctx)
 		if err != nil {
 			return err
 		}
-		accounts, err := s.nas.Accounts(ctx)
+		accounts, err := s.accounts(ctx)
 		if err != nil {
 			return err
 		}
@@ -569,7 +581,7 @@ func (s *server) fill(r *http.Request, v *view) error {
 			}
 		}
 	case v.Page == "backup" && q.Has("set"):
-		shares, err := s.nas.Shares(ctx)
+		shares, err := s.shares(ctx)
 		if err != nil {
 			return err
 		}
@@ -619,7 +631,7 @@ func (s *server) fill(r *http.Request, v *view) error {
 			v.Away[pick] = true
 		}
 	case v.Page == "spaces" && q.Has("edit"), v.Page == "users" && q.Has("add"):
-		accounts, err := s.nas.Accounts(ctx)
+		accounts, err := s.accounts(ctx)
 		v.Accounts = accounts
 		return err
 	case v.Page == "buckets" && q.Has("new"):
@@ -640,6 +652,24 @@ func (s *server) fill(r *http.Request, v *view) error {
 		}
 	}
 	return nil
+}
+
+// shares are the NAS's shares.
+func (s *server) shares(ctx context.Context) ([]platform.Share, error) {
+	shares, err := s.nas.Shares(ctx)
+	if err != nil {
+		return nil, sentence("The NAS could not list its shares: %w. Try again.", err)
+	}
+	return shares, nil
+}
+
+// accounts are the names of the NAS's user accounts.
+func (s *server) accounts(ctx context.Context) ([]string, error) {
+	accounts, err := s.nas.Accounts(ctx)
+	if err != nil {
+		return nil, sentence("The NAS could not list its user accounts: %w. Try again.", err)
+	}
+	return accounts, nil
 }
 
 func (s *server) writableOverNFS(dir string) bool {
@@ -697,7 +727,7 @@ func refuse(format string, args ...any) error {
 // registerSpace registers a share of the NAS, or a folder at its top.
 func (s *server) registerSpace(r *http.Request, _ *view) (url.Values, error) {
 	f := r.PostForm
-	shares, err := s.nas.Shares(r.Context())
+	shares, err := s.shares(r.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -799,27 +829,14 @@ func (s *server) addUser(r *http.Request, _ *view) (url.Values, error) {
 		return nil, err
 	}
 	err := s.change(func() (string, error) {
-		state := s.reg.State()
-		// Each space is its own save, so a space removed since the form was opened is refused before the first.
-		for _, space := range f["spaces"] {
-			if _, ok := state.Space(space); !ok {
-				return "", registry.NoSpace(space)
-			}
+		added, err := s.reg.AddUser(name, f["spaces"])
+		switch len(added) {
+		case 0:
+			return "User " + name + " saved, with no change", err
+		case 1:
+			return fmt.Sprintf("User %s added to the space %s", name, added[0]), err
 		}
-		for _, space := range f["spaces"] {
-			sp, _ := state.Space(space)
-			if slices.Contains(sp.Users, name) {
-				continue
-			}
-			if err := s.reg.SetSpaceUsers(space, append(sp.Users, name)); err != nil {
-				return "", err
-			}
-		}
-		spaces := "spaces"
-		if len(f["spaces"]) == 1 {
-			spaces = "space"
-		}
-		return fmt.Sprintf("User %s added to the %s %s", name, spaces, strings.Join(f["spaces"], ", ")), nil
+		return fmt.Sprintf("User %s added to the spaces %s", name, strings.Join(added, ", ")), err
 	})
 	if err != nil {
 		return nil, err
@@ -848,7 +865,12 @@ func (s *server) newKey(r *http.Request, v *view) (url.Values, error) {
 		v.ErrField = "reach"
 		return nil, err
 	}
-	key, err := s.createKey(r.Context(), r.PostForm.Get("key"), r.PostForm.Get("label"), a)
+	label := strings.TrimSpace(r.PostForm.Get("label"))
+	if err := registry.CheckLabel(label); err != nil {
+		v.ErrField = "label"
+		return nil, err
+	}
+	key, err := s.createKey(r.Context(), r.PostForm.Get("key"), label, a)
 	if key.AccessKey == "" {
 		return nil, err
 	}
@@ -978,7 +1000,7 @@ func (s *server) checkBackupFolder(state registry.State, share, dir string) erro
 }
 
 // setBackup turns the backup on, or changes it. A refusal about one field is shown under it. On a
-// change, an empty password keeps the one saved.
+// change, two empty password fields keep the one saved.
 func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 	f := r.PostForm
 	at := func(field string, err error) (url.Values, error) {
@@ -988,7 +1010,7 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 	was := s.reg.State().Backup
 	password := f.Get("password")
 	switch {
-	case password == "" && was != nil:
+	case password == "" && f.Get("confirm") == "" && was != nil:
 		password = was.Password
 	case password != f.Get("confirm"):
 		return at("confirm", refuse("The two passwords differ. Type the same password in both."))
@@ -998,7 +1020,7 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 		}
 	}
 	shareName, folder, _ := strings.Cut(f.Get("folder"), "/")
-	shares, err := s.nas.Shares(r.Context())
+	shares, err := s.shares(r.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -1024,7 +1046,7 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 		state := s.reg.State()
 		if err := s.checkBackupFolder(state, shares[i].Path, dir); err != nil {
 			v.ErrField = "folder"
-			return "", httpError{http.StatusBadRequest, err}
+			return "", badRequest(err)
 		}
 		// The saved folder is in the form even while its share cannot be listed: it is not saved again then.
 		if old := state.Backup; old != nil && old.Folder == dir {

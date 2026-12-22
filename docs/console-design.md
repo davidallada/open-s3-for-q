@@ -10,6 +10,8 @@ means `internal/admin/static/console.js`.
 ## Constraints every component obeys
 
 - Pages are rendered on the server: Go templates, one stylesheet, one small script, all embedded.
+  The browser keeps the stylesheet, the script and the fonts, and asks on every page whether they
+  changed (an `ETag` of the content, with `no-cache`), so an upgrade never shows old ones.
 - Every action is a link or a form, and works without the script. The script only adds comfort
   (copy, filter, paging, Escape, the panel's fade-out).
 - The content policy is `default-src 'self'` (set in `console`, `internal/admin/console.go`). No inline
@@ -68,9 +70,11 @@ How both work without the script:
   (after Create key, and after Show secret), Create key after Add NAS user with "first key" (its redirect adds `still=1`),
   Create key opened from a user's panel, the user's panel after New key's Done, and after Revoke key.
 - **The script adds** Escape, which follows the close link of the container on top: on a
-  confirm over a panel it is Keep, so the confirm closes and the panel stays, without animating. It
-  also adds the fade-out (`--t-out`) before a panel's close link is followed, not with reduced
-  motion. Nothing else depends on it.
+  confirm over a panel it is Keep, so the confirm closes and the panel stays, without animating. In a
+  search or filter field that has text, Escape clears the text instead, and the panel stays open with
+  what was ticked; pressed again, in the empty field, it closes the panel. The script also adds the
+  fade-out (`--t-out`) before a panel's close link is followed, not with reduced motion. Nothing else
+  depends on it.
 
 A dialog never holds a form with fields. A panel never asks a yes or no.
 
@@ -93,7 +97,7 @@ to fold into one.
 | Data table | Lists items; the name opens the item | Every list page, in a card: its head has a title, a summary and an optional hint, and a row under it has the search (and Buckets' space filter); a panel's sub-list as `.tbl` alone (a user's keys) | card head (title, summary, hint), search row, `.tbl`, pager | n/a | `.card>.tblwrap`, `.tbl`, `{{define "cardhead"}}` (dict: title, sum, search; optional hint; Buckets' is inline, for its filter), `.srow`, `{{define "search"}}` (`.field.search`, hidden until the script shows its input), `{{define "pager"}}` | exists; Buckets and Spaces put the path under the name, Spaces its share's free under its used, and a chip of its buckets' state; Buckets has a card under the table that sums up what is not served; the user panel's key list (T/users.html) is a `.tbl` without search or pager, two lines a row (label over access key, last used over created) so it fits the 720 px panel; a third line under the access key says what the key may do where (`access`); its actions are Access (a link to the key's Access panel), Show secret (a `btn sm` in a POST form: the secret is never the answer to a GET), Turn off or Turn on (a `btn sm` in a POST form) and Revoke key |
 | State badge | One word for a state, one color for its severity | States only. Never a label like "Warning" | word | `ok`, `warn`, `bad`, neutral (no modifier, on `--mute-bg`/`--mut`) | `.badge` | exists; the plain `.badge` has the neutral colors, for a space panel's "Will be removed" and "New" |
 | Banner | A message inside a page or a panel | `note`: a fact. `warn`: a risk. `bad`: broken now, or a refused action with no field | optional icon, text, optional action | `note`, `warn`, `bad` | `.banner` | classes exist; not a partial: a partial cannot take markup, and most banners hold some (an icon, a `mono` span, a form, a loop over keys); the confirm banners are in `confirm`. One text-only `bad` banner is a partial, `noaddress` (T/layout.html): in place of every S3 address when the NAS's own address is not found (`endpoints`, the bucket panel, the new key's snippets) |
-| Toast | The result of a change | After every POST that changes state. Its verb is the button's verb | text, Dismiss link | n/a | `.toast` in T/layout.html, messages in `results` (`internal/admin/console.go`) | exists |
+| Toast | The result of a change | After every POST that changes state. Its verb is the button's verb | text, Dismiss link: the same page without the toast, so an open panel stays (`view.Dismiss`) | n/a | `.toast` in T/layout.html, messages in `results` (`internal/admin/console.go`) | exists |
 | Empty state | Says what goes here and the next step | An empty table, and an empty card on Overview | title without a period, one sentence, at most one primary | table, card | `.empty`, `{{define "empty"}}` | the table shape is `empty` (T/layout.html), used by Users, Spaces, Buckets, Activity and the user panel's keys (with no primary: Create key is just above it); the card shape (T/overview.html) has one caller and stays inline |
 | Panel | An item or a form, in a wide modal centered over the page | See the container rule | head: title, one-line sub, close icon. Body that scrolls. Danger zone last in the body. Footer: secondary, then primary, right-aligned | form, read-only | `.scrim.panel .dlg` (600 px; 720 px with a table, the user panel; the window's height with pick lists), partials `panelhead` (dict: close, title, sub; optional icon, in a `.dlg-i` tile (`{{define "dlgicon"}}`, which the inline heads of Create key and New key use too); optional mono, a path after sub; optional badge and state) and `formfoot` (dict: close, sec; optional pri and its icon `picon`) | exists 10 times (5 in T/users.html, 2 in T/spaces.html, 2 in T/buckets.html, and 1 in T/backup.html for Set up backup and Change backup); `panelhead` and `formfoot` (T/layout.html) in each but two: Create key's head is `panelhead`'s markup inline, as its sub holds `<strong>`, and New key has no close icon and no secondary, so Done is the only way out and Escape does nothing (its foot is inline: Done is a link, not a submit). Show secret answers with the same New key panel for a key made before (`view.Shown`): its own title, a `sub` in place of the warning, and its own Done. `panelhead`'s sub is optional (Create bucket has none). The wrapper stays inline |
 | Confirm dialog | A yes or no on something that cannot be undone | Removals and revokes only | warning icon and title, form error (first in the body), body in a `bad` banner with its icon (what stops, what stays, can it be undone), `note` banner of side effects, Keep link, `del` button | with or without `del` (cannot be done yet) | `.dlg.narrow`, `{{define "confirm"}}` (T/layout.html; dict: v, action, field, value, optional edit and panel (its query parameter, `edit` unless given; the user panel's is `user`), title, body, note, keep, optional del) | exists: `confirm` has 5 callers (2 in T/users.html, and 1 each in T/spaces.html, T/buckets.html and T/backup.html), and they are the only narrow dialogs; its ids are `confirm-title` and `confirm-body`, so it can share a page with a panel |
@@ -166,7 +170,8 @@ is not told its install folder; only the service script knows it (`QPKG_ROOT`).
 **Password fields** (Set up backup and Change backup only): "Password" and "Password again", each
 `type="password"` with `autocomplete="new-password"`, and never a `value`, not even after a refused
 form. On Change backup both are marked optional, and the hint says that left empty the password
-stays as it is. The panel has no Show folders button: a GET of the form would put the password in
+stays as it is. It does with both fields empty; with text in either, the rules of a new password
+apply. The panel has no Show folders button: a GET of the form would put the password in
 the URL. Its one folder select lists `<share>` (the whole share) and `<share>/<folder>`, only those
 a backup may go to. On Change backup the saved folder is always in it too, and selected when the
 panel opens; a refused form keeps the folder picked. One of these two that cannot be offered reads
@@ -193,10 +198,16 @@ and the API's texts are the same sentences: `invalid`/`notFound` in `internal/re
 
 **Empty states.** A title that says what is missing ("No buckets yet"), one sentence on what goes
 here, and the one action that fills it. If that action needs something else first, offer that
-instead (the Buckets page does this when there is no space yet).
+instead (the Buckets page does this when there is no space yet). A table that a search leaves empty
+says "Nothing matches the search" in its foot, and one that Buckets' space filter leaves empty "No
+buckets in this space".
 
 **Page head.** Every page uses `pagehead` (Overview its markup, see Page head): an `h1` that matches the navigation, a one-sentence
 intro, then on the right the primary. One primary per page. A list's search is in its table's card head.
+
+**Search and filter.** They match an item's name (in a table its cell, so the path under it too), and
+not the states, notes and buttons of its row, which many rows share. A row without a name, in
+Activity, is matched whole.
 
 **Row actions.** The name opens the item's panel. At most one other row action, never a
 destructive one (Users keeps "Create key"). Remove and Revoke live only in the item

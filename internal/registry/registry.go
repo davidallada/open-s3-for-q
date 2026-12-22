@@ -289,6 +289,14 @@ func (s State) checkAccess(user string, a Access) (Access, error) {
 	return a, nil
 }
 
+// CheckLabel refuses a label CreateKey would refuse, for its form.
+func CheckLabel(label string) error {
+	if utf8.RuneCountInString(label) > 64 || strings.ContainsFunc(label, unicode.IsControl) {
+		return invalid("A label is at most 64 characters, without tabs or line breaks. Shorten it.")
+	}
+	return nil
+}
+
 // CreateKey makes a new access key for a NAS user, with this access, and saves
 // it. It returns the key with its secret.
 func (r *Registry) CreateKey(user, label string, access Access) (Key, error) {
@@ -296,8 +304,8 @@ func (r *Registry) CreateKey(user, label string, access Access) (Key, error) {
 		return Key{}, invalid("A key needs the name of its NAS user.")
 	}
 	label = strings.TrimSpace(label)
-	if utf8.RuneCountInString(label) > 64 || strings.ContainsFunc(label, unicode.IsControl) {
-		return Key{}, invalid("A label is at most 64 characters, without tabs or line breaks. Shorten it.")
+	if err := CheckLabel(label); err != nil {
+		return Key{}, err
 	}
 	var raw [15 + 30]byte
 	rand.Read(raw[:])
@@ -448,6 +456,25 @@ func (r *Registry) SetSpaceUsers(space string, users []string) error {
 		s.Spaces[i].Users = slices.Clone(users)
 		return nil
 	})
+}
+
+// AddUser puts a NAS user on the lists of these spaces, in one saved change. It returns the
+// spaces the user was not on before.
+func (r *Registry) AddUser(user string, spaces []string) (added []string, err error) {
+	err = r.change(func(s *State) error {
+		for _, space := range spaces {
+			i := slices.IndexFunc(s.Spaces, func(o Space) bool { return o.Name == space })
+			if i < 0 {
+				return NoSpace(space)
+			}
+			if !slices.Contains(s.Spaces[i].Users, user) {
+				s.Spaces[i].Users = append(s.Spaces[i].Users, user)
+				added = append(added, space)
+			}
+		}
+		return nil
+	})
+	return added, err
 }
 
 // RemoveUser takes a NAS user off every space's list and deletes its keys, in

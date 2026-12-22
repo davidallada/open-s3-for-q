@@ -14,7 +14,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/davidallada/open-s3-for-q/internal/activity"
 	"github.com/davidallada/open-s3-for-q/internal/platform"
@@ -97,6 +99,67 @@ func TestConsoleAddUserToAGoneSpaceChangesNothing(t *testing.T) {
 	}
 }
 
+// saves counts how often the registry in stateDir is saved while f runs: each save starts with a new temp file.
+func saves(t *testing.T, stateDir string, f func()) int {
+	t.Helper()
+	fd, err := syscall.InotifyInit1(syscall.IN_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(fd)
+	if _, err := syscall.InotifyAddWatch(fd, stateDir, syscall.IN_CREATE); err != nil {
+		t.Fatal(err)
+	}
+	f()
+	events := make([]byte, 64<<10)
+	n, err := syscall.Read(fd, events)
+	if err != nil && !errors.Is(err, syscall.EAGAIN) { // EAGAIN: nothing was made
+		t.Fatal(err)
+	}
+	return strings.Count(string(events[:max(n, 0)]), "registry.json.tmp-")
+}
+
+// Add NAS user puts the user on all the ticked spaces in one save, so none is saved without the others,
+// and Activity names only the spaces the user was not on before.
+func TestConsoleAddUserToSpacesIsOneSave(t *testing.T) {
+	nas := &platform.Fake{AdminSessions: []string{adminSID}}
+	nas.SetUser(platform.User{Name: "alice"})
+	stateDir := t.TempDir()
+	h, reg, history := testServerOn(t, nas, stateDir, func() error { return nil })
+	for _, name := range []string{"a", "b", "c"} {
+		if err := reg.AddSpace(registry.Space{Name: name, Path: t.TempDir()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		spaces         []string
+		want, activity string
+	}{
+		{[]string{"a"}, "a", "User alice added to the space a."},
+		{[]string{"a", "b", "c"}, "a b c", "User alice added to the spaces b, c."},
+		{[]string{"a", "b"}, "a b c", "User alice saved, with no change."},
+	} {
+		n := saves(t, stateDir, func() {
+			fields := url.Values{"add": {"1"}, "name": {"alice"}, "spaces": tc.spaces}
+			if rec := call(t, h, "POST", "/users", form, strings.NewReader(fields.Encode())); rec.Code != http.StatusSeeOther {
+				t.Fatalf("adding alice to %v = %d, want 303:\n%s", tc.spaces, rec.Code, rec.Body)
+			}
+		})
+		var on []string
+		for _, sp := range reg.State().Spaces {
+			if slices.Equal(sp.Users, []string{"alice"}) {
+				on = append(on, sp.Name)
+			}
+		}
+		if got := strings.Join(on, " "); n > 1 || got != tc.want {
+			t.Errorf("adding alice to %v took %d saves and leaves alice on %q; want at most one save and %q", tc.spaces, n, got, tc.want)
+		}
+		if got := history.List()[0].Text; got != tc.activity {
+			t.Errorf("adding alice to %v is in Activity as %q, want %q", tc.spaces, got, tc.activity)
+		}
+	}
+}
+
 // lookupFailsLater is a NAS that finds alice once, and then cannot look up users.
 type lookupFailsLater struct {
 	*platform.Fake
@@ -151,6 +214,46 @@ func TestErrorsAreSentences(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if want := `{"error":"Log in to the NAS as an administrator first."}`; strings.TrimSpace(rec.Body.String()) != want {
 		t.Errorf("the API without a session answers %s, want %s", rec.Body, want)
+	}
+}
+
+// failingLists is a NAS that cannot list its shares, or its accounts, as when getent fails.
+type failingLists struct {
+	*platform.Fake
+	shares, accounts error
+}
+
+func (n failingLists) Shares(context.Context) ([]platform.Share, error) { return nil, n.shares }
+func (n failingLists) Accounts(context.Context) ([]string, error)       { return nil, n.accounts }
+
+// When the NAS cannot list its shares or accounts, every form that offers or checks them says so in a sentence.
+func TestFailedListsAreSentences(t *testing.T) {
+	failed := errors.New(`getent group "everyone": exit status 1`)
+	for _, tc := range []struct {
+		what           string
+		nas            failingLists
+		opened, posted []string
+	}{
+		{"shares", failingLists{shares: failed}, []string{"/spaces?new=1", "/backup?set=1"}, []string{"/spaces", "/backup"}},
+		{"user accounts", failingLists{accounts: failed}, []string{"/spaces?new=1", "/spaces?edit=here", "/users?add=1"}, nil},
+	} {
+		tc.nas.Fake = &platform.Fake{AdminSessions: []string{adminSID}}
+		h, reg, _ := testServerOn(t, tc.nas, t.TempDir(), func() error { return nil })
+		if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir()}); err != nil {
+			t.Fatal(err)
+		}
+		want := `role="alert">The NAS could not list its ` + tc.what + ": " + html.EscapeString(failed.Error()) + ". Try again.<"
+		for _, path := range tc.opened {
+			if rec := call(t, h, "GET", path, "", nil); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("GET %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+			}
+		}
+		for _, path := range tc.posted {
+			fields := url.Values{"share": {"Docs"}, "folder": {"Docs"}, "password": {"a long password"}, "confirm": {"a long password"}, "keep": {"30"}}
+			if rec := call(t, h, "POST", path, form, strings.NewReader(fields.Encode())); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("POST %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+			}
+		}
 	}
 }
 
@@ -283,6 +386,22 @@ func TestConsoleChangeBackupWhileItsFolderIsMissing(t *testing.T) {
 	}
 }
 
+// The saved password stays only when both fields are empty. One typed in Password again alone is not
+// ignored: the form is refused under that field, and nothing is saved.
+func TestConsoleChangeBackupWithOnlyPasswordAgain(t *testing.T) {
+	h, reg, history, _, _ := backupForm(t, "bk")
+	saved := *reg.State().Backup
+	fields := url.Values{"set": {"1"}, "folder": {"Vault/bk"}, "keep": {"60"}, "password": {""}, "confirm": {"another passphrase"}}
+	rec := call(t, h, "POST", "/backup", form, strings.NewReader(fields.Encode()))
+	underField := regexp.MustCompile(`id="confirm"[^>]*>\s*<p class="ferr" role="alert">The two passwords differ\. Type the same password in both\.<`)
+	if rec.Code != http.StatusBadRequest || !underField.MatchString(rec.Body.String()) {
+		t.Errorf("Save backup with only Password again = %d, want 400 and why under that field:\n%s", rec.Code, rec.Body)
+	}
+	if *reg.State().Backup != saved || len(history.List()) != 0 {
+		t.Errorf("the refused form saved a change, with %d Activity entries", len(history.List()))
+	}
+}
+
 // A saved folder below a share's top is not among those offered, and is still the one selected.
 func TestConsoleChangeBackupBelowASharesTop(t *testing.T) {
 	h, reg, _, _, _ := backupForm(t, "a/b")
@@ -308,5 +427,95 @@ func TestConsoleChangeBackupShareGoneWhileTheFormIsOpen(t *testing.T) {
 	}
 	if want := `<option value="Vault/bk" selected>Vault/bk (not there now)</option>`; !slices.Contains(options, want) || *reg.State().Backup != saved {
 		t.Errorf("the refused form offers %q, want %q and the backup unchanged", options, want)
+	}
+}
+
+// A key's Created date is in local time, as its Last used is: in UTC, a key made and used on one evening
+// looks used the day before it was made.
+func TestConsoleKeyCreatedIsInLocalTime(t *testing.T) {
+	old := time.Local
+	time.Local = time.FixedZone("UTC-5", -5*60*60)
+	t.Cleanup(func() { time.Local = old })
+	stateDir := t.TempDir()
+	const registryJSON = `{"keys":{"AKTEST":{"access_key":"AKTEST","user":"alice","created":"2026-12-21T02:00:00Z","access":{}}}}`
+	if err := os.WriteFile(filepath.Join(stateDir, "registry.json"), []byte(registryJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h, _, _ := testServerOn(t, &platform.Fake{AdminSessions: []string{adminSID}}, stateDir, func() error { return nil })
+	for _, path := range []string{"/users?user=alice", "/users?user=alice&revoke=AKTEST"} {
+		body := call(t, h, "GET", path, "", nil).Body.String()
+		if got := regexp.MustCompile(`Created [\d-]+`).FindAllString(body, -1); len(got) == 0 || slices.ContainsFunc(got, func(s string) bool { return s != "Created 2026-12-20" }) {
+			t.Errorf("GET %s says %q of a key made at 21:00 on 2026-12-20, want Created 2026-12-20", path, got)
+		}
+	}
+}
+
+// Create key marks its label as wrong only when the label is what was refused.
+func TestConsoleCreateKeyMarksOnlyAWrongLabel(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return nil })
+	if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir(), Users: []string{"alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		why, want string
+		fields    url.Values
+		marked    bool
+	}{
+		{"a label that is too long", "A label is at most 64 characters", url.Values{"key": {"alice"}, "label": {strings.Repeat("x", 65)}}, true},
+		{"no bucket ticked", "in at least one bucket", url.Values{"key": {"alice"}, "reach": {"some"}}, false},
+		{"a bucket that is gone", "There is no bucket named gone.", url.Values{"key": {"alice"}, "reach": {"some"}, "b.gone": {"read"}}, false},
+	} {
+		rec := call(t, h, "POST", "/keys", form, strings.NewReader(tc.fields.Encode()))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
+			t.Errorf("Create key with %s = %d, want 400 and %q:\n%s", tc.why, rec.Code, tc.want, rec.Body)
+		}
+		if marked := strings.Contains(rec.Body.String(), `<input class="field err" id="label"`); marked != tc.marked {
+			t.Errorf("Create key with %s marks the label as wrong: %v, want %v", tc.why, marked, tc.marked)
+		}
+	}
+}
+
+// A failed Turn off, sent as the key's row sends it, is said in the user's panel, which stays open: the
+// page's banner would be behind it, or the panel gone.
+func TestConsoleFailedTurnOffStaysInTheUserPanel(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return errors.New("apply-failed") })
+	if _, err := reg.CreateKey("alice", "laptop", registry.FullAccess); err != nil {
+		t.Fatal(err)
+	}
+	panel := call(t, h, "GET", "/users?user=alice", "", nil).Body.String()
+	row := regexp.MustCompile(`<form method="post" action="` + Path + `/keys/off">.*?</form>`).FindString(panel)
+	fields := url.Values{}
+	for _, in := range regexp.MustCompile(`name="([^"]*)" value="([^"]*)"`).FindAllStringSubmatch(row, -1) {
+		fields.Set(in[1], in[2])
+	}
+
+	rec := call(t, h, "POST", "/keys/off", form, strings.NewReader(fields.Encode()))
+
+	inPanel := regexp.MustCompile(`id="dlg-title">alice</h2>(?s:.*?)<div class="dlg-b">\s*<p class="ferr" role="alert">[^<]*apply-failed`)
+	if body := rec.Body.String(); rec.Code != http.StatusInternalServerError || !inPanel.MatchString(body) || strings.Count(body, `role="alert"`) != 1 {
+		t.Errorf("a failed Turn off with %v = %d, want 500 and the error once, at the top of alice's panel:\n%s", fields, rec.Code, body)
+	}
+}
+
+// Dismiss leads to the same page without the message: the panel under it stays open, and does not animate in again.
+func TestConsoleDismissKeepsThePanel(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return nil })
+	if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir(), Users: []string{"alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	dismiss := regexp.MustCompile(`<a class="btn sm" href="([^"]*)">Dismiss</a>`)
+	for path, want := range map[string]string{
+		"/users?user=alice&still=1&done=key-off&name=laptop": Path + "/users?still=1&user=alice",
+		"/users?done=user-removed&name=bob":                  Path + "/users",
+		"/buckets?in=here&done=bucket-removed&name=x":        Path + "/buckets?in=here",
+	} {
+		m := dismiss.FindStringSubmatch(call(t, h, "GET", path, "", nil).Body.String())
+		if m == nil {
+			t.Errorf("GET %s has no Dismiss link", path)
+			continue
+		}
+		if got := html.UnescapeString(m[1]); got != want {
+			t.Errorf("Dismiss on %s leads to %s, want %s", path, got, want)
+		}
 	}
 }
