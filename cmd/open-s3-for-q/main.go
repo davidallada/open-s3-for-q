@@ -109,6 +109,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		return errors.New("OS3Q_ROOT_ACCESS_KEY and OS3Q_ROOT_SECRET_KEY must be set")
 	}
 
+	state, err := lockState(*stateDir)
+	if err != nil {
+		return err
+	}
+	defer state.Close() // last, when nothing writes there any more
 	reg, err := registry.Open(filepath.Join(*stateDir, "registry.json"))
 	if err != nil {
 		return fmt.Errorf("open registry: %w", err)
@@ -349,6 +354,27 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		return cause // the plain HTTP server stopped
 	}
 	return nil
+}
+
+// lockState makes the state directory this process's own until the returned file is closed or the
+// process ends, however it ends. The start deletes the temp files of uploads that a kill left behind:
+// while another server runs on the directory, those are its uploads under way.
+func lockState(dir string) (*os.File, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, fmt.Errorf("another server is running on the state directory %s", dir)
+		}
+		return nil, fmt.Errorf("lock the state directory %s: %w", dir, err)
+	}
+	return f, nil
 }
 
 // stopsFirst runs stop before the backend shuts down. RunVersityGW shuts the backend down as soon as

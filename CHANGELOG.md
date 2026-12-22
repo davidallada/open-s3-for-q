@@ -44,6 +44,8 @@ behavior.
   now lists the share under Needs attention.
 - A backup that was written is no longer shown as "Failed" when only the clean-up of older ones
   after it failed. Backup and Overview say what happened.
+- A second server started on the same state folder exits at once. It deleted the unfinished uploads
+  of the one running before it noticed that the port was taken, and those uploads failed.
 
 ## [0.5.5] - 2026-12-19
 

@@ -253,6 +253,9 @@ Decided with it:
 One JSON file in the QPKG's data directory, written by rename, mode `0600`: spaces, buckets,
 access keys, settings. It holds a few dozen records, read into memory at start. The
 bucket symlink directory and the generated bucket policies are derived from it and rebuilt at start.
+One server at a time runs on the directory: it holds a lock (`flock`) on it from before the first
+read until it ends, and a second one exits. The start repairs what a kill left in the buckets (§2),
+which would break the uploads of a server still running.
 Beside it in the same directory:
 
 - `last-used.json`: when each access key was last used, to the minute, written at most once a

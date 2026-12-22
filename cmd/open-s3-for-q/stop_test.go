@@ -12,6 +12,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+
+	"github.com/davidallada/open-s3-for-q/internal/registry"
 )
 
 // waitFor polls until ok, and fails the test if it never is.
@@ -24,24 +26,17 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// A stop waits for the transfers under way, and the console answers meanwhile. A change made then
-// is applied like any other: no bucket is closed under the transfer, and an upload is stored.
-func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
-	s := newSite(t)
-	folder := s.addBucket("bkt1", "alice")
-	s.addBucket("bkt2", "alice")
-	key := s.addUser(localUser("alice"))
-	gw := s.start()
-	browser := gw.adminClient(t)
-
-	// An upload that has sent part of its body holds the stop open.
+// slowUpload starts an upload of the object slow to the bucket in folder and returns once the server
+// has part of its body. finish sends the rest and checks that the object is stored.
+func slowUpload(t *testing.T, gw running, key registry.Key, bucket, folder string) (finish func()) {
+	t.Helper()
 	signed, err := s3.NewPresignClient(gw.client(key.AccessKey, key.SecretKey)).PresignPutObject(t.Context(),
-		&s3.PutObjectInput{Bucket: aws.String("bkt1"), Key: aws.String("slow")})
+		&s3.PutObjectInput{Bucket: &bucket, Key: aws.String("slow")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	body, rest := io.Pipe()
-	defer rest.Close()
+	t.Cleanup(func() { rest.Close() })
 	req, err := http.NewRequestWithContext(t.Context(), signed.Method, signed.URL, body)
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +62,31 @@ func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
 		temps, _ := os.ReadDir(filepath.Join(folder, ".sgwtmp"))
 		return len(temps) > 0
 	})
+	return func() {
+		t.Helper()
+		if _, err := io.WriteString(rest, second); err != nil {
+			t.Fatal(err)
+		}
+		if answer := <-uploaded; answer != "200 OK" {
+			t.Errorf("the upload under way was answered %q; want 200 OK", answer)
+		}
+		if stored, err := os.ReadFile(filepath.Join(folder, "slow")); err != nil || string(stored) != first+second {
+			t.Errorf("the upload under way left %d bytes, %v; want all %d", len(stored), err, len(first+second))
+		}
+	}
+}
+
+// A stop waits for the transfers under way, and the console answers meanwhile. A change made then
+// is applied like any other: no bucket is closed under the transfer, and an upload is stored.
+func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
+	s := newSite(t)
+	folder := s.addBucket("bkt1", "alice")
+	s.addBucket("bkt2", "alice")
+	key := s.addUser(localUser("alice"))
+	gw := s.start()
+	browser := gw.adminClient(t)
+
+	finish := slowUpload(t, gw, key, "bkt1", folder) // holds the stop open
 
 	stopped := make(chan struct{})
 	go func() {
@@ -95,14 +115,22 @@ func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
 		t.Error("the server stopped before the upload ended, so the change was not made while stopping")
 	default:
 	}
-	if _, err := io.WriteString(rest, second); err != nil {
-		t.Fatal(err)
-	}
-	if answer := <-uploaded; answer != "200 OK" {
-		t.Errorf("the upload under way at the stop was answered %q; want 200 OK", answer)
-	}
+	finish()
 	<-stopped
-	if stored, err := os.ReadFile(filepath.Join(folder, "slow")); err != nil || string(stored) != first+second {
-		t.Errorf("the upload under way at the stop left %d bytes, %v; want all %d", len(stored), err, len(first+second))
+}
+
+// A second server on the same state directory exits before it touches the uploads of the first.
+func TestASecondServerLeavesTheFirstAlone(t *testing.T) {
+	s := newSite(t)
+	folder := s.addBucket("bkt1", "alice")
+	key := s.addUser(localUser("alice"))
+	gw := s.start()
+	finish := slowUpload(t, gw, key, "bkt1", folder)
+
+	args := []string{"-state-dir", s.stateDir, "-listen", gw.addr, "-admin-listen", ""}
+	err := run(t.Context(), args, func(string) string { return "unused" }, s.nas)
+	if err == nil || !strings.Contains(err.Error(), "another server is running on the state directory") {
+		t.Errorf("the second server ended with %v; want that another one is running", err)
 	}
+	finish()
 }
