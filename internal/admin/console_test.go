@@ -496,3 +496,26 @@ func TestConsoleFailedTurnOffStaysInTheUserPanel(t *testing.T) {
 		t.Errorf("a failed Turn off with %v = %d, want 500 and the error once, at the top of alice's panel:\n%s", fields, rec.Code, body)
 	}
 }
+
+// Dismiss leads to the same page without the message: the panel under it stays open, and does not animate in again.
+func TestConsoleDismissKeepsThePanel(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return nil })
+	if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir(), Users: []string{"alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	dismiss := regexp.MustCompile(`<a class="btn sm" href="([^"]*)">Dismiss</a>`)
+	for path, want := range map[string]string{
+		"/users?user=alice&still=1&done=key-off&name=laptop": Path + "/users?still=1&user=alice",
+		"/users?done=user-removed&name=bob":                  Path + "/users",
+		"/buckets?in=here&done=bucket-removed&name=x":        Path + "/buckets?in=here",
+	} {
+		m := dismiss.FindStringSubmatch(call(t, h, "GET", path, "", nil).Body.String())
+		if m == nil {
+			t.Errorf("GET %s has no Dismiss link", path)
+			continue
+		}
+		if got := html.UnescapeString(m[1]); got != want {
+			t.Errorf("Dismiss on %s leads to %s, want %s", path, got, want)
+		}
+	}
+}

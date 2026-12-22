@@ -193,6 +193,17 @@ func (v *view) ShowErr() string {
 // panel it was made in), so it does not animate in again.
 func (v *view) Still() bool { return v.Posted || v.NewKey != nil || v.Q.Has("still") }
 
+// Dismiss is this page without the message after a change: an open panel stays open.
+func (v *view) Dismiss() string {
+	q := maps.Clone(v.Q)
+	q.Del("done")
+	q.Del("name")
+	if len(q) == 0 {
+		return v.Here
+	}
+	return v.Here + "?" + q.Encode()
+}
+
 func (v *view) Served() int { return len(v.Buckets) - v.NotServed }
 
 func (v *view) AnyNFS() bool {

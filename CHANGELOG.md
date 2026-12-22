@@ -78,6 +78,7 @@ behavior.
   such as an access choice with no bucket.
 - When "Turn off" or "Turn on" of a key fails, the user's panel stays open and says why. It closed,
   and the reason was on the page behind it.
+- "Dismiss" on a message closes only the message. It also closed the panel under it.
 
 ## [0.5.5] - 2026-12-19
 
