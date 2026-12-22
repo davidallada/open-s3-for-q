@@ -154,6 +154,46 @@ func TestErrorsAreSentences(t *testing.T) {
 	}
 }
 
+// failingLists is a NAS that cannot list its shares, or its accounts, as when getent fails.
+type failingLists struct {
+	*platform.Fake
+	shares, accounts error
+}
+
+func (n failingLists) Shares(context.Context) ([]platform.Share, error) { return nil, n.shares }
+func (n failingLists) Accounts(context.Context) ([]string, error)       { return nil, n.accounts }
+
+// When the NAS cannot list its shares or accounts, every form that offers or checks them says so in a sentence.
+func TestFailedListsAreSentences(t *testing.T) {
+	failed := errors.New(`getent group "everyone": exit status 1`)
+	for _, tc := range []struct {
+		what           string
+		nas            failingLists
+		opened, posted []string
+	}{
+		{"shares", failingLists{shares: failed}, []string{"/spaces?new=1", "/backup?set=1"}, []string{"/spaces", "/backup"}},
+		{"user accounts", failingLists{accounts: failed}, []string{"/spaces?new=1", "/spaces?edit=here", "/users?add=1"}, nil},
+	} {
+		tc.nas.Fake = &platform.Fake{AdminSessions: []string{adminSID}}
+		h, reg, _ := testServerOn(t, tc.nas, t.TempDir(), func() error { return nil })
+		if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir()}); err != nil {
+			t.Fatal(err)
+		}
+		want := `role="alert">The NAS could not list its ` + tc.what + ": " + html.EscapeString(failed.Error()) + ". Try again.<"
+		for _, path := range tc.opened {
+			if rec := call(t, h, "GET", path, "", nil); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("GET %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+			}
+		}
+		for _, path := range tc.posted {
+			fields := url.Values{"share": {"Docs"}, "folder": {"Docs"}, "password": {"a long password"}, "confirm": {"a long password"}, "keep": {"30"}}
+			if rec := call(t, h, "POST", path, form, strings.NewReader(fields.Encode())); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("POST %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+			}
+		}
+	}
+}
+
 func TestConsoleFormOverTheCapIsTooLarge(t *testing.T) {
 	h, _, _ := testServer(t, func() error { return nil })
 	rec := call(t, h, "POST", "/users", form, strings.NewReader("name="+strings.Repeat("x", 1<<20)))

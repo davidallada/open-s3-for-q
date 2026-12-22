@@ -61,6 +61,8 @@ behavior.
 - A failure of the state folder is answered as the server's (500). Registering a space, creating a
   bucket and setting up the backup answered 400, as if the request were wrong.
 - A bucket's panel no longer counts a key that is turned off as one that reaches the bucket.
+- When the NAS cannot list its shares or its user accounts, the console says so in a sentence. It
+  showed the error of the program behind it as it was.
 
 ## [0.5.5] - 2026-12-19
 

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"cmp"
+	"context"
 	"embed"
 	"errors"
 	"fmt"
@@ -534,11 +535,11 @@ func (s *server) fill(r *http.Request, v *view) error {
 
 	switch q := v.Q; {
 	case v.Page == "spaces" && q.Has("new"):
-		shares, err := s.nas.Shares(ctx)
+		shares, err := s.shares(ctx)
 		if err != nil {
 			return err
 		}
-		accounts, err := s.nas.Accounts(ctx)
+		accounts, err := s.accounts(ctx)
 		if err != nil {
 			return err
 		}
@@ -569,7 +570,7 @@ func (s *server) fill(r *http.Request, v *view) error {
 			}
 		}
 	case v.Page == "backup" && q.Has("set"):
-		shares, err := s.nas.Shares(ctx)
+		shares, err := s.shares(ctx)
 		if err != nil {
 			return err
 		}
@@ -619,7 +620,7 @@ func (s *server) fill(r *http.Request, v *view) error {
 			v.Away[pick] = true
 		}
 	case v.Page == "spaces" && q.Has("edit"), v.Page == "users" && q.Has("add"):
-		accounts, err := s.nas.Accounts(ctx)
+		accounts, err := s.accounts(ctx)
 		v.Accounts = accounts
 		return err
 	case v.Page == "buckets" && q.Has("new"):
@@ -640,6 +641,24 @@ func (s *server) fill(r *http.Request, v *view) error {
 		}
 	}
 	return nil
+}
+
+// shares are the NAS's shares.
+func (s *server) shares(ctx context.Context) ([]platform.Share, error) {
+	shares, err := s.nas.Shares(ctx)
+	if err != nil {
+		return nil, sentence("The NAS could not list its shares: %w. Try again.", err)
+	}
+	return shares, nil
+}
+
+// accounts are the names of the NAS's user accounts.
+func (s *server) accounts(ctx context.Context) ([]string, error) {
+	accounts, err := s.nas.Accounts(ctx)
+	if err != nil {
+		return nil, sentence("The NAS could not list its user accounts: %w. Try again.", err)
+	}
+	return accounts, nil
 }
 
 func (s *server) writableOverNFS(dir string) bool {
@@ -697,7 +716,7 @@ func refuse(format string, args ...any) error {
 // registerSpace registers a share of the NAS, or a folder at its top.
 func (s *server) registerSpace(r *http.Request, _ *view) (url.Values, error) {
 	f := r.PostForm
-	shares, err := s.nas.Shares(r.Context())
+	shares, err := s.shares(r.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -998,7 +1017,7 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 		}
 	}
 	shareName, folder, _ := strings.Cut(f.Get("folder"), "/")
-	shares, err := s.nas.Shares(r.Context())
+	shares, err := s.shares(r.Context())
 	if err != nil {
 		return nil, err
 	}
