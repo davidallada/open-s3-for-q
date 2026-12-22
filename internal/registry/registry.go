@@ -480,10 +480,17 @@ func (r *Registry) RemoveBucket(bucket string) error {
 // which RE2 cannot say here.
 var bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
 
+// addressName is a name in the form of an IPv4 address, as versitygw matches it
+// (s3api/utils/utils.go): it refuses every request to such a bucket.
+var addressName = regexp.MustCompile(`^([0-9]{1,3}\.){3}[0-9]{1,3}$`)
+
 // CheckBucketName refuses a name AddBucket would refuse for its form.
 func CheckBucketName(name string) error {
 	if !bucketName.MatchString(name) || strings.Contains(name, "..") {
 		return invalid("The name %q is not a valid S3 bucket name. Use 3 to 63 lower-case letters, digits, hyphens and single dots, starting and ending with a letter or digit.", name)
+	}
+	if addressName.MatchString(name) {
+		return invalid("The name %q is not a valid S3 bucket name: it has the form of an IP address. Pick another name.", name)
 	}
 	return nil
 }

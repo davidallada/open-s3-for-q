@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/versity/versitygw/s3api/utils"
 )
 
 // mustOpen opens the registry at path and fails the test if it cannot.
@@ -148,6 +150,32 @@ func TestBucketNameDots(t *testing.T) {
 	}
 	if err := CheckBucketName("a..b"); err == nil || !strings.Contains(err.Error(), "single dots") {
 		t.Errorf("CheckBucketName(a..b) = %v, want a refusal that names single dots", err)
+	}
+}
+
+// A name that versitygw refuses in every request is refused here too, and only that form of dots
+// and digits.
+func TestBucketNameLikeAnAddress(t *testing.T) {
+	for _, name := range []string{"192.168.1.10", "999.999.999.999", "1.2.3", "1.2.3.4.5", "1.2.3.1234", "v1.2.3.4"} {
+		if got, want := CheckBucketName(name) == nil, utils.IsValidBucketName(name); got != want {
+			t.Errorf("CheckBucketName(%s) accepts it: %v; versitygw: %v", name, got, want)
+		}
+	}
+}
+
+// A bucket saved before its name was refused does not stop the start, and can be removed.
+func TestOpenFileWithABucketNamedLikeAnAddress(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	old := `{"keys": {}, "spaces": [{"name": "ssd", "path": "/share/ssd", "users": []}], "buckets": [{"name": "192.168.1.10", "space": "ssd", "dir": "a"}]}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := mustOpen(t, path)
+	if err := r.AddBucket(Bucket{Name: "other", Space: "ssd", Dir: "b"}); err != nil {
+		t.Errorf("a bucket beside it: %v", err)
+	}
+	if err := r.RemoveBucket("192.168.1.10"); err != nil {
+		t.Errorf("removing it: %v", err)
 	}
 }
 

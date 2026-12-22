@@ -52,6 +52,8 @@ behavior.
   first 1,000 in a bucket until the next hour.
 - The parts of an upload whose abort was cut off by a kill are deleted at the next start. They
   stayed on disk for good.
+- A bucket cannot get a name in the form of an IP address, such as `192.168.1.10`, any more. The
+  console accepted it, but every S3 request to the bucket was refused.
 - The service's start fails when another server already answers on the console's port. App Center
   showed the app as running while the new server had ended.
 - A start at boot and one from App Center wait for each other. The script runs under two names
