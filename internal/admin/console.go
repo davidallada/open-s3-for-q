@@ -818,27 +818,14 @@ func (s *server) addUser(r *http.Request, _ *view) (url.Values, error) {
 		return nil, err
 	}
 	err := s.change(func() (string, error) {
-		state := s.reg.State()
-		// Each space is its own save, so a space removed since the form was opened is refused before the first.
-		for _, space := range f["spaces"] {
-			if _, ok := state.Space(space); !ok {
-				return "", registry.NoSpace(space)
-			}
+		added, err := s.reg.AddUser(name, f["spaces"])
+		switch len(added) {
+		case 0:
+			return "User " + name + " saved, with no change", err
+		case 1:
+			return fmt.Sprintf("User %s added to the space %s", name, added[0]), err
 		}
-		for _, space := range f["spaces"] {
-			sp, _ := state.Space(space)
-			if slices.Contains(sp.Users, name) {
-				continue
-			}
-			if err := s.reg.SetSpaceUsers(space, append(sp.Users, name)); err != nil {
-				return "", err
-			}
-		}
-		spaces := "spaces"
-		if len(f["spaces"]) == 1 {
-			spaces = "space"
-		}
-		return fmt.Sprintf("User %s added to the %s %s", name, spaces, strings.Join(f["spaces"], ", ")), nil
+		return fmt.Sprintf("User %s added to the spaces %s", name, strings.Join(added, ", ")), err
 	})
 	if err != nil {
 		return nil, err

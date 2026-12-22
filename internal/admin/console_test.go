@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/davidallada/open-s3-for-q/internal/activity"
@@ -94,6 +95,67 @@ func TestConsoleAddUserToAGoneSpaceChangesNothing(t *testing.T) {
 	rec := call(t, h, "POST", "/users", form, strings.NewReader(url.Values{"add": {"1"}, "name": {"alice"}, "spaces": {"a", "b"}}.Encode()))
 	if a, _ := reg.State().Space("a"); rec.Code != http.StatusNotFound || len(a.Users) != 0 || len(history.List()) != 0 {
 		t.Errorf("adding alice to a and the gone b = %d, a lists %v, %d Activity entries; want 404 and no change", rec.Code, a.Users, len(history.List()))
+	}
+}
+
+// saves counts how often the registry in stateDir is saved while f runs: each save starts with a new temp file.
+func saves(t *testing.T, stateDir string, f func()) int {
+	t.Helper()
+	fd, err := syscall.InotifyInit1(syscall.IN_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(fd)
+	if _, err := syscall.InotifyAddWatch(fd, stateDir, syscall.IN_CREATE); err != nil {
+		t.Fatal(err)
+	}
+	f()
+	events := make([]byte, 64<<10)
+	n, err := syscall.Read(fd, events)
+	if err != nil && !errors.Is(err, syscall.EAGAIN) { // EAGAIN: nothing was made
+		t.Fatal(err)
+	}
+	return strings.Count(string(events[:max(n, 0)]), "registry.json.tmp-")
+}
+
+// Add NAS user puts the user on all the ticked spaces in one save, so none is saved without the others,
+// and Activity names only the spaces the user was not on before.
+func TestConsoleAddUserToSpacesIsOneSave(t *testing.T) {
+	nas := &platform.Fake{AdminSessions: []string{adminSID}}
+	nas.SetUser(platform.User{Name: "alice"})
+	stateDir := t.TempDir()
+	h, reg, history := testServerOn(t, nas, stateDir, func() error { return nil })
+	for _, name := range []string{"a", "b", "c"} {
+		if err := reg.AddSpace(registry.Space{Name: name, Path: t.TempDir()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		spaces         []string
+		want, activity string
+	}{
+		{[]string{"a"}, "a", "User alice added to the space a."},
+		{[]string{"a", "b", "c"}, "a b c", "User alice added to the spaces b, c."},
+		{[]string{"a", "b"}, "a b c", "User alice saved, with no change."},
+	} {
+		n := saves(t, stateDir, func() {
+			fields := url.Values{"add": {"1"}, "name": {"alice"}, "spaces": tc.spaces}
+			if rec := call(t, h, "POST", "/users", form, strings.NewReader(fields.Encode())); rec.Code != http.StatusSeeOther {
+				t.Fatalf("adding alice to %v = %d, want 303:\n%s", tc.spaces, rec.Code, rec.Body)
+			}
+		})
+		var on []string
+		for _, sp := range reg.State().Spaces {
+			if slices.Equal(sp.Users, []string{"alice"}) {
+				on = append(on, sp.Name)
+			}
+		}
+		if got := strings.Join(on, " "); n > 1 || got != tc.want {
+			t.Errorf("adding alice to %v took %d saves and leaves alice on %q; want at most one save and %q", tc.spaces, n, got, tc.want)
+		}
+		if got := history.List()[0].Text; got != tc.activity {
+			t.Errorf("adding alice to %v is in Activity as %q, want %q", tc.spaces, got, tc.activity)
+		}
 	}
 }
 

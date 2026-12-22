@@ -440,6 +440,25 @@ func (r *Registry) SetSpaceUsers(space string, users []string) error {
 	})
 }
 
+// AddUser puts a NAS user on the lists of these spaces, in one saved change. It returns the
+// spaces the user was not on before.
+func (r *Registry) AddUser(user string, spaces []string) (added []string, err error) {
+	err = r.change(func(s *State) error {
+		for _, space := range spaces {
+			i := slices.IndexFunc(s.Spaces, func(o Space) bool { return o.Name == space })
+			if i < 0 {
+				return NoSpace(space)
+			}
+			if !slices.Contains(s.Spaces[i].Users, user) {
+				s.Spaces[i].Users = append(s.Spaces[i].Users, user)
+				added = append(added, space)
+			}
+		}
+		return nil
+	})
+	return added, err
+}
+
 // RemoveUser takes a NAS user off every space's list and deletes its keys, in
 // one saved change. The NAS account is not touched.
 func (r *Registry) RemoveUser(user string) error {

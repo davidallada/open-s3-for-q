@@ -63,6 +63,10 @@ behavior.
 - A bucket's panel no longer counts a key that is turned off as one that reaches the bucket.
 - When the NAS cannot list its shares or its user accounts, the console says so in a sentence. It
   showed the error of the program behind it as it was.
+- Adding a NAS user to several spaces saves them all in one change, or none. A save that failed on a
+  later space left the ones before it saved, but not in effect and not in Activity.
+- Activity names only the spaces a NAS user was not on before. It also named the ones the user was
+  already on.
 
 ## [0.5.5] - 2026-12-19
 
