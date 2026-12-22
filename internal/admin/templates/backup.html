@@ -13,7 +13,7 @@
     <dl class="kv">
       {{- with $last}}
       <dt>When</dt><dd>{{.Time.Local.Format "2006-01-02 15:04:05 MST"}}</dd>
-      {{- with .File}}<dt>File</dt><dd class="mono">{{.}}</dd>{{end}}
+      {{- if .File}}<dt>File</dt><dd class="mono">{{.Folder}}/{{.File}}</dd>{{end}}
       {{- end}}
       <dt>Folder</dt><dd class="mono">{{$b.Folder}}</dd>
       <dt>Kept</dt><dd>The newest {{count $b.Keep "backup" "backups"}}</dd>

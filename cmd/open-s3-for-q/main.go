@@ -228,7 +228,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 			return // off
 		}
 		file, err := writeBackup(*stateDir, *b)
-		prev := lastBackup.Swap(&admin.BackupResult{Time: time.Now(), File: file, Err: err})
+		prev := lastBackup.Swap(&admin.BackupResult{Time: time.Now(), Folder: b.Folder, File: file, Err: err})
 		if file != "" {
 			m.BackupSuccess.SetToCurrentTime() // also when only the prune after it failed
 		}

@@ -79,6 +79,8 @@ behavior.
 - When "Turn off" or "Turn on" of a key fails, the user's panel stays open and says why. It closed,
   and the reason was on the page behind it.
 - "Dismiss" on a message closes only the message. It also closed the panel under it.
+- After a change of the backup folder, the Backup page shows the full path of the last backup's
+  file. It showed the file of the old folder beside the new folder.
 
 ## [0.5.5] - 2026-12-19
 

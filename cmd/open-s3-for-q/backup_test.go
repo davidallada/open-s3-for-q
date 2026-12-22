@@ -321,6 +321,36 @@ func TestConsoleBackupShowsTheLastBackup(t *testing.T) {
 	browser.page("/backup", filepath.Base(waitForBackups(t, folder, 1)[0]))
 }
 
+// After a change of folder the page still says where the last backup is, until the first one into the
+// new folder is written.
+func TestConsoleBackupShowsWhereTheLastBackupIsAfterAChangeOfFolder(t *testing.T) {
+	written := make(chan struct{})
+	backups := 0
+	setForTest(t, &writeBackup, func(stateDir string, b registry.Backup) (string, error) {
+		if backups++; backups > 1 {
+			<-written // the backup after the change takes until the page was looked at
+		}
+		return backup.Write(stateDir, b)
+	})
+	s, folder := backupSite(t)
+	backupOn(t, s, folder)
+	browser := s.start().adminClient(t)
+	defer close(written) // before the server's stop, which waits for the backup
+	file := waitForBackups(t, folder, 1)[0]
+	eventually(t, "the first backup shown", func() error {
+		if !strings.Contains(browser.page("/backup"), filepath.Base(file)) {
+			return errors.New("the page does not show it")
+		}
+		return nil
+	})
+
+	page := browser.done("/backup", url.Values{"set": {"1"}, "folder": {"Media"}, "keep": {"30"}})
+	now := s.saved().Backup.Folder
+	if now == folder || !strings.Contains(page, `<dt>Folder</dt><dd class="mono">`+now+`</dd>`) || !strings.Contains(page, `<dt>File</dt><dd class="mono">`+file+`</dd>`) {
+		t.Errorf("after the change of folder to %s the page does not show it, with the last backup at %s:\n%s", now, file, page)
+	}
+}
+
 // Change backup opens with the backup as it is, and an empty password keeps the saved one.
 func TestConsoleChangeBackupKeepsThePassword(t *testing.T) {
 	s, folder := backupSite(t)

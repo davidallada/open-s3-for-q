@@ -41,9 +41,10 @@ var sessionCookies = []string{"NAS_SID", "QTS_SSID"}
 
 // BackupResult is how the last backup of the state directory went, for the console to show.
 type BackupResult struct {
-	Time time.Time
-	File string // its name in the backup folder; empty when it was not written
-	Err  error
+	Time   time.Time
+	Folder string // where it went, which is not the folder set now once that is changed
+	File   string // its name in Folder; empty when it was not written
+	Err    error
 }
 
 // S3 is how clients reach the S3 side, for the console to show.
