@@ -70,9 +70,11 @@ How both work without the script:
   (after Create key, and after Show secret), Create key after Add NAS user with "first key" (its redirect adds `still=1`),
   Create key opened from a user's panel, the user's panel after New key's Done, and after Revoke key.
 - **The script adds** Escape, which follows the close link of the container on top: on a
-  confirm over a panel it is Keep, so the confirm closes and the panel stays, without animating. It
-  also adds the fade-out (`--t-out`) before a panel's close link is followed, not with reduced
-  motion. Nothing else depends on it.
+  confirm over a panel it is Keep, so the confirm closes and the panel stays, without animating. In a
+  search or filter field that has text, Escape clears the text instead, and the panel stays open with
+  what was ticked; pressed again, in the empty field, it closes the panel. The script also adds the
+  fade-out (`--t-out`) before a panel's close link is followed, not with reduced motion. Nothing else
+  depends on it.
 
 A dialog never holds a form with fields. A panel never asks a yes or no.
 

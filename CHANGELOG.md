@@ -88,6 +88,8 @@ behavior.
   row by its other columns, such as a bucket by its state or its space's users.
 - Buckets says "No buckets in this space" when the space picked has none. It said that nothing
   matches the search, with nothing searched.
+- Escape in a search or filter field that has text clears the text. In a panel it closed the panel,
+  and what was ticked was lost. In an empty field it still closes the panel.
 
 ## [0.5.5] - 2026-12-19
 

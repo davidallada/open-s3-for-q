@@ -140,9 +140,14 @@
     setTimeout(function () { location.href = link.href; }, 150); // --t-out in console.css
   });
 
-  // Escape closes the container on top: a confirm over a panel goes back to the panel.
+  // Escape clears a filter that has text. Else it closes the container on top: a confirm over a panel goes back to the panel.
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (e.target.matches('[data-filter]') && e.target.value !== '') {
+      e.target.value = '';
+      e.target.dispatchEvent(new Event('input'));
+      return;
+    }
     var close = all('.scrim a[data-close]').pop();
     if (close) close.click();
   });
