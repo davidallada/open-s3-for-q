@@ -34,6 +34,8 @@ behavior.
   stopped with an error, and served no bucket.
 - A bucket stays served when its folder takes no write and its owner and policy are already right.
   Both were written again at every start and change, and a refused write closed the bucket.
+- A change made in the console while the server is stopping is applied. It failed, closed every
+  bucket under the transfers still finishing, and left "not served" lines in Activity.
 
 ## [0.5.5] - 2026-12-19
 

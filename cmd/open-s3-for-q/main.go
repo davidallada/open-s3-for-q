@@ -121,7 +121,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	if err != nil {
 		return err
 	}
-	apply := func() error { return gw.Apply(ctx, reg.State) }
+	// Not cancelled by a stop: the console answers while the transfers under way finish, and on a
+	// cancelled context every bucket would fail to apply and be closed under them. Closing the
+	// backend meanwhile does not disturb an apply: posix's Shutdown only closes an fd of its own.
+	apply := func() error { return gw.Apply(context.WithoutCancel(ctx), reg.State) }
 	_ = apply() // Apply reports each bucket it closes; the others are served
 
 	// When each key was last used is kept apart from the registry, which holds the secrets and
