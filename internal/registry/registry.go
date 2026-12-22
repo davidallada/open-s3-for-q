@@ -299,6 +299,11 @@ func (r *Registry) CreateKey(user, label string, access Access) (Key, error) {
 		Created:   time.Now().UTC().Truncate(time.Second),
 		Label:     label,
 	}
+	// The console's commands for aws and mc carry the secret as a word of its own, and both read
+	// one that starts with "-" as an option.
+	if strings.HasPrefix(k.SecretKey, "-") {
+		return r.CreateKey(user, label, access)
+	}
 	if err := r.change(func(s *State) error {
 		var err error
 		if k.Access, err = s.checkAccess(user, access); err != nil {

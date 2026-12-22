@@ -38,6 +38,8 @@ behavior.
   bucket under the transfers still finishing, and left "not served" lines in Activity.
 - An upload, a copy or the end of a multipart upload that is under way when the server stops is
   stored. The stop waited for it, but it was answered 500 and nothing was stored.
+- A new secret key never starts with "-". The console's commands for `aws` and `mc` failed with
+  such a key, about 1 in 64. If one of yours starts with "-", make a new key.
 
 ## [0.5.5] - 2026-12-19
 

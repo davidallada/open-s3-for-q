@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"os"
@@ -603,5 +604,37 @@ func TestKeysKeepTheirOrderAfterARestart(t *testing.T) {
 	}
 	if got, want := ids(again), ids(r); !slices.Equal(got, want) {
 		t.Errorf("keys after a restart are %q, want %q", got, want)
+	}
+}
+
+// repeated is a random source that gives each of its bytes for one whole read, then zeros.
+type repeated []byte
+
+func (b *repeated) Read(p []byte) (int, error) {
+	var v byte
+	if len(*b) > 0 {
+		v, *b = (*b)[0], (*b)[1:]
+	}
+	for i := range p {
+		p[i] = v
+	}
+	return len(p), nil
+}
+
+// aws and mc read a secret that starts with "-" as an option in the commands the console offers.
+func TestASecretDoesNotStartWithADash(t *testing.T) {
+	r := mustOpen(t, filepath.Join(t.TempDir(), "registry.json"))
+	source := rand.Reader
+	t.Cleanup(func() { rand.Reader = source })
+	rand.Reader = &repeated{0xfb, 0xfb} // 0xfb starts with the six bits of "-"
+	k, err := r.CreateKey("alice", "", FullAccess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(k.SecretKey, "-") {
+		t.Error(`the new secret starts with "-"`)
+	}
+	if keys := r.State().Keys; len(keys) != 1 {
+		t.Errorf("%d keys are saved; want 1", len(keys))
 	}
 }
