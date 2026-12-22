@@ -31,7 +31,12 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             [ "$GITHUB_REF" = refs/heads/main ] || { echo "run it on main, not $GITHUB_REF"; exit 1; }
             if gh api "repos/$REPO/git/ref/tags/v$v" > /dev/null 2>&1; then
-              echo "::error::v$v is already released. Merge the release/v... PR that prepare release opened, wait for CI on main, then run release again"; exit 1
+              if [ "$(gh release view "v$v" --repo "$REPO" --json isDraft,assets --jq '(.isDraft | not) and .assets != []' 2> /dev/null)" = true ]; then
+                echo "::error::v$v is already released. Merge the release/v... PR that prepare release opened, wait for CI on main, then run release again"
+              else
+                echo "::error::The tag v$v exists, but its package is not published. Under Actions, release, open the run that the tag started. If it failed, fix the cause and re-run it"
+              fi
+              exit 1
             fi
             echo "TAG=v$v" >> "$GITHUB_ENV"
           else
@@ -51,8 +56,13 @@ jobs:
             *) echo "$GITHUB_SHA is not on main (compare: $on_main)"; exit 1 ;;
           esac
           ci=$(gh run list --repo "$REPO" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" \
-            --json conclusion --jq '.[0].conclusion // "none"')
-          [ "$ci" = success ] || { echo "CI on main for $GITHUB_SHA is '$ci', not success"; exit 1; }
+            --json status,conclusion \
+            --jq '.[0] | if . == null then "none" elif .status == "completed" then .conclusion else "unfinished (\(.status))" end')
+          case "$ci" in
+            success) ;;
+            unfinished*) echo "::error::CI on main for $GITHUB_SHA is $ci. Wait until it passes, then re-run this run"; exit 1 ;;
+            *) echo "CI on main for $GITHUB_SHA is '$ci', not success"; exit 1 ;;
+          esac
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
