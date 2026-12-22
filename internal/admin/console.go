@@ -1024,7 +1024,7 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 		state := s.reg.State()
 		if err := s.checkBackupFolder(state, shares[i].Path, dir); err != nil {
 			v.ErrField = "folder"
-			return "", httpError{http.StatusBadRequest, err}
+			return "", badRequest(err)
 		}
 		// The saved folder is in the form even while its share cannot be listed: it is not saved again then.
 		if old := state.Backup; old != nil && old.Folder == dir {

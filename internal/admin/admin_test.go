@@ -179,3 +179,29 @@ func TestAPIBodyOverTheCapIsTooLargeAndTrailingDataIsRefused(t *testing.T) {
 		t.Errorf("refused bodies saved %d keys, want none", len(keys))
 	}
 }
+
+// A state directory that is away is our failure, not a wrong request: a space, a bucket and a backup
+// folder, each checked against it, are answered 500.
+func TestStateDirectoryAwayIsNotABadRequest(t *testing.T) {
+	share, stateDir := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(share, "f"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nas := &platform.Fake{AdminSessions: []string{adminSID}, ShareList: []platform.Share{{Name: "Share", Path: share}}}
+	h, reg, _ := testServerOn(t, nas, stateDir, func() error { return nil })
+	if err := reg.AddSpace(registry.Space{Name: "here", Path: share}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(stateDir, stateDir+".away"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ path, contentType, body string }{
+		{"/api/v1/spaces", "application/json", fmt.Sprintf(`{"name":"new","path":%q}`, share)},
+		{"/api/v1/buckets", "application/json", `{"name":"new","space":"here","dir":"f"}`},
+		{"/backup", form, url.Values{"folder": {"Share/f"}, "password": {"a long password"}, "confirm": {"a long password"}, "keep": {"30"}}.Encode()},
+	} {
+		if rec := call(t, h, "POST", c.path, c.contentType, strings.NewReader(c.body)); rec.Code != http.StatusInternalServerError {
+			t.Errorf("POST %s while the state directory is away = %d, want 500:\n%s", c.path, rec.Code, rec.Body)
+		}
+	}
+}

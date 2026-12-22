@@ -255,6 +255,15 @@ type httpError struct {
 
 func (e httpError) Error() string { return e.err.Error() }
 
+// badRequest is err as a refusal of what the request asked for, unless it has a status of its own:
+// a failure of ours, found while the request was checked.
+func badRequest(err error) error {
+	if _, ok := errors.AsType[httpError](err); ok {
+		return err
+	}
+	return httpError{http.StatusBadRequest, err}
+}
+
 func status(err error) int {
 	if err == nil {
 		return http.StatusOK
@@ -394,7 +403,7 @@ func (s *server) change(edit func() (string, error)) error {
 
 func (s *server) addSpace(sp registry.Space) error {
 	if err := s.checkSpaceDir(sp.Path); err != nil {
-		return httpError{http.StatusBadRequest, err}
+		return badRequest(err)
 	}
 	return s.change(func() (string, error) {
 		return fmt.Sprintf("Space %s registered, at %s", sp.Name, sp.Path), s.reg.AddSpace(sp)
@@ -510,7 +519,7 @@ func (s *server) addBucket(b registry.Bucket) error {
 		// An unknown space is AddBucket's to refuse.
 		if space, ok := state.Space(b.Space); ok {
 			if err := s.checkBucketFolder(state, space, b.Dir); err != nil {
-				return "", httpError{http.StatusBadRequest, err}
+				return "", badRequest(err)
 			}
 		}
 		return fmt.Sprintf("Bucket %s created, on the folder %s of the space %s", b.Name, b.Dir, b.Space), s.reg.AddBucket(b)

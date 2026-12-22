@@ -58,6 +58,8 @@ behavior.
   there, and a run under one took away the lock of the other.
 - The package's `THIRD_PARTY_NOTICES` also has the licenses of code that a module copied from another
   project, which are in a folder below the module's top. Three copyright holders were missing.
+- A failure of the state folder is answered as the server's (500). Registering a space, creating a
+  bucket and setting up the backup answered 400, as if the request were wrong.
 - A bucket's panel no longer counts a key that is turned off as one that reaches the bucket.
 
 ## [0.5.5] - 2026-12-19
