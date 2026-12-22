@@ -70,8 +70,11 @@ func seed(t *testing.T, gw running, bucket, key string) {
 
 func get(t *testing.T, client *s3.Client, bucket, key string) error {
 	t.Helper()
-	_, err := client.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
-	return err
+	out, err := client.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+	if err != nil {
+		return err
+	}
+	return out.Body.Close()
 }
 
 func del(t *testing.T, client *s3.Client, bucket, key string) error {
@@ -219,6 +222,9 @@ func TestAPICreatesAKeyWithTheAccessGiven(t *testing.T) {
 	gw := accessSite(t).start()
 	var key registry.Key
 	gw.adminClient(t).must("POST", "/api/v1/keys", map[string]any{"user": "alice", "access": readAWriteB}, &key)
+	if !reflect.DeepEqual(key.Access, readAWriteB) {
+		t.Errorf("access = %+v, want %+v", key.Access, readAWriteB)
+	}
 	wantCode(t, put(t, gw.client(key.AccessKey, key.SecretKey), "bucket-a", "x"), "AccessDenied")
 }
 
