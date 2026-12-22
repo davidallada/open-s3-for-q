@@ -123,11 +123,12 @@ func (g *Gateway) Apply(ctx context.Context, current func() registry.State) erro
 		want[b.Name] = filepath.Join(space.Path, b.Dir)
 	}
 	unlink := func(name string) error {
-		err := os.Remove(filepath.Join(g.linkDir, name))
-		if err == nil {
-			delete(g.open, name)
+		// A link that something else removed is gone all the same: kept as open, its bucket would never be linked again.
+		if err := os.Remove(filepath.Join(g.linkDir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
 		}
-		return err
+		delete(g.open, name)
+		return nil
 	}
 	// A bucket that should be gone and is still served is reported; it keeps what it had, and the others go on.
 	var errs []error

@@ -176,6 +176,44 @@ func TestApplyUpdatesTheOtherBucketsWhenOneCannotBeStopped(t *testing.T) {
 	}
 }
 
+// A bucket whose link something other than the server removed is closed by one Apply and served again by the next.
+func TestApplyMakesALostLinkAgain(t *testing.T) {
+	stateDir, share := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(share, "b"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := func() registry.State {
+		return registry.State{
+			Spaces:  []registry.Space{{Name: "ssd", Path: share}},
+			Buckets: []registry.Bucket{{Name: "b", Space: "ssd", Dir: "b"}},
+		}
+	}
+	g, err := Open(stateDir, "admin", nil, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Apply(t.Context(), state); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(stateDir, "buckets", "b")
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := g.Apply(t.Context(), state); err == nil {
+		t.Error("Apply without the link returned nil, want the bucket closed")
+	}
+	if err := g.Apply(t.Context(), state); err != nil {
+		t.Errorf("the next Apply = %v, want nil", err)
+	}
+	if err := g.Closed(); err != nil {
+		t.Errorf("Closed() = %v, want nil: the bucket is served again", err)
+	}
+	if _, err := os.Readlink(link); err != nil {
+		t.Errorf("the link was not made again: %v", err)
+	}
+}
+
 // Any other error of the gateway reaches the owner as its description, not XML.
 func TestApplySaysWhyTheOwnerCannotBeSetInPlainWords(t *testing.T) {
 	if os.Geteuid() == 0 {
