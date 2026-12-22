@@ -125,7 +125,13 @@ do_start() {
         exec setsid "$QPKG_ROOT/$QPKG_NAME" -state-dir "$STATE" -listen "$S3_ADDR" -listen-http "$S3_HTTP_ADDR" -tls-cert "$CERT" -tls-key "$KEY" -admin-listen "$ADMIN_ADDR" -metrics-listen "$METRICS_ADDR" -pprof-listen "$PPROF_ADDR" >>"$LOG" 2>&1
     ) &
     pid=$!
-    echo "$pid" >"$PIDFILE"
+    if ! echo "$pid" >"$PIDFILE"; then
+        # Without the file, no stop would find the server.
+        stop_pid "$pid"
+        rm -f "$PIDFILE"
+        event 2 "cannot write $PIDFILE; the service was stopped again"
+        return 1
+    fi
 
     # Success only once it answers: App Center shows "running" from our exit code.
     i=0
@@ -152,21 +158,25 @@ do_start() {
     return 0
 }
 
-do_stop() {
-    running || { rm -f "$PIDFILE"; return 0; }
-    pid=$(cat "$PIDFILE")
-    kill "$pid"
+# stop_pid ends a server of ours, and kills one that takes more than 25 s.
+stop_pid() {
+    kill "$1"
     i=0
-    while kill -0 "$pid" 2>/dev/null; do
+    while kill -0 "$1" 2>/dev/null; do
         i=$((i + 1))
         if [ "$i" -ge 25 ]; then
             # Uploads cut off here are repaired at the next start.
             event 1 "the service did not stop within 25 s; killed"
-            kill -9 "$pid"
+            kill -9 "$1"
             break
         fi
         sleep 1
     done
+}
+
+do_stop() {
+    running || { rm -f "$PIDFILE"; return 0; }
+    stop_pid "$(cat "$PIDFILE")"
     rm -f "$PIDFILE"
 }
 

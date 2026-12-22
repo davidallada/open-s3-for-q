@@ -170,6 +170,14 @@ kill -0 "$lost" 2>/dev/null || fail "a start beside a left-over server stopped i
 echo "$lost" >"$pidfile"
 svc stop || fail "stop returned $?"
 
+# A start that cannot write the PID file leaves no server behind, which no stop would find.
+mkdir "$pidfile"
+: >"$box/events"
+svc start >/dev/null 2>&1 && fail "start returned success without a PID file"
+grep -q "cannot write $pidfile" "$box/events" || fail "a start without a PID file left no event"
+curl -sf --max-time 1 http://127.0.0.1:17071/healthz >/dev/null 2>&1 && fail "a start that could not write the PID file left its server running"
+rmdir "$pidfile"
+
 # A root key file cut off after its first line is made again, and the start works.
 head -n 1 "$state/root-key.env" >"$box/half-key" && cp "$box/half-key" "$state/root-key.env"
 svc start || fail "start with a cut-off root key file returned $?"
