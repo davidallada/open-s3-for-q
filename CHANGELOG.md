@@ -70,6 +70,9 @@ behavior.
   that was about to fail, on a port already taken for example, could look healthy.
 - A start that cannot write the PID file, as on a full disk, stops the server it started. The server
   went on running, and no stop found it.
+- A start gives up after 60 seconds by the clock when the server takes connections and does not
+  answer; it could take over two minutes. The package now gives a start 100 seconds, which covers
+  the wait and the stop after it.
 - The service's start fails when another server already answers on the console's port. App Center
   showed the app as running while the new server had ended.
 - A start at boot and one from App Center wait for each other. The script runs under two names

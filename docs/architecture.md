@@ -411,9 +411,9 @@ none for HEAD. The Go runtime's and the process's own metrics (`go_*`, `process_
   listener's `/healthz` answers.
 - State (registry, root key, certificate, activity) lives in `.open-s3-for-q` beside `.qpkg` on the
   install volume, in no share. The service script makes it at every start, not the install hook
-  (`qpkg/shared/open-s3-for-q.sh:15-19`, `:57`). Upgrades and uninstall keep it: uninstall deletes
+  (`qpkg/shared/open-s3-for-q.sh:16-20`, `:62`). Upgrades and uninstall keep it: uninstall deletes
   the package directory, with the logs, and never the state, a share or its contents; its event says
-  where the state is and how to delete it (`:188-191`). The Backup page shows its path (§5).
+  where the state is and how to delete it (`:209-212`). The Backup page shows its path (§5).
 - Ports are flags. The package uses `:7070` (S3, HTTPS), `:7074` (S3, plain HTTP),
   `127.0.0.1:7071` (admin) and `:7072` (metrics); change them in `qpkg/shared/open-s3-for-q.sh`.
 - S3 on `:7070` is HTTPS only (S3 in the requirements). At a start where neither

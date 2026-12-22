@@ -8,6 +8,7 @@ S3_HTTP_ADDR=":7074"         # plain HTTP for clients that reach the NAS by IP, 
 ADMIN_ADDR="127.0.0.1:7071" # loopback only: QTS's web server passes /open-s3-for-q on to it
 METRICS_ADDR=":7072"         # Prometheus scrapes it over the network; it holds no secret and no name
 PPROF_ADDR=""               # Go profiling on a loopback address such as 127.0.0.1:7075; empty means off
+START_WAIT=60               # seconds until a start gives up; QPKG_TIMEOUT in qpkg.cfg covers it and the stop after it
 PIDFILE="/var/run/$QPKG_NAME.pid"
 LOCK="$PIDFILE.lock"
 
@@ -49,6 +50,9 @@ lock() {
     done
     trap 'rm -f "$LOCK"' EXIT
 }
+
+# Seconds since boot: the clock can still jump while the NAS boots.
+uptime_s() { cut -d. -f1 /proc/uptime; }
 
 do_start() {
     [ -d "$QPKG_ROOT" ] || { event 2 "install path is missing"; return 1; }
@@ -134,7 +138,7 @@ do_start() {
     fi
 
     # Success only once it answers: App Center shows "running" from our exit code.
-    i=0
+    give_up=$(($(uptime_s) + START_WAIT))
     until /sbin/curl --silent --fail --max-time 1 "http://$ADMIN_ADDR/healthz" >/dev/null 2>&1; do
         # Not running(): until the subshell has exec'd, its exe is the shell.
         if ! kill -0 "$pid" 2>/dev/null; then
@@ -142,10 +146,9 @@ do_start() {
             event 2 "the service exited at start; see $LOG"
             return 1
         fi
-        i=$((i + 1))
-        if [ "$i" -ge 60 ]; then
+        if [ "$(uptime_s)" -ge "$give_up" ]; then
             do_stop
-            event 2 "the service did not answer within 60 s; see $LOG"
+            event 2 "the service did not answer within $START_WAIT s; see $LOG"
             return 1
         fi
         sleep 1

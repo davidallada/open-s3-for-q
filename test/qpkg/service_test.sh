@@ -178,6 +178,18 @@ grep -q "cannot write $pidfile" "$box/events" || fail "a start without a PID fil
 curl -sf --max-time 1 http://127.0.0.1:17071/healthz >/dev/null 2>&1 && fail "a start that could not write the PID file left its server running"
 rmdir "$pidfile"
 
+# A server that takes connections and never answers makes each check last a second. A start gives up
+# by the clock all the same (13 s here; counting the checks it would be 22 s), and stops the server.
+printf '#!/bin/sh\nsleep 1\nexit 28\n' >"$box/sbin/curl"
+sed 's/^START_WAIT=[0-9]*/START_WAIT=10/' "$box/svc.sh" >"$box/short.sh"
+began=$(date +%s)
+sh "$box/short.sh" start >/dev/null && fail "start returned success although the service never answered"
+took=$(($(date +%s) - began))
+[ "$took" -le 17 ] || fail "a start that waits 10 s for an answer took $took s"
+[ ! -f "$pidfile" ] || fail "a start without an answer left a PID file"
+curl -sf --max-time 1 http://127.0.0.1:17071/healthz >/dev/null 2>&1 && fail "a start without an answer left its server running"
+printf '#!/bin/sh\nexec curl "$@"\n' >"$box/sbin/curl"
+
 # A root key file cut off after its first line is made again, and the start works.
 head -n 1 "$state/root-key.env" >"$box/half-key" && cp "$box/half-key" "$state/root-key.env"
 svc start || fail "start with a cut-off root key file returned $?"
