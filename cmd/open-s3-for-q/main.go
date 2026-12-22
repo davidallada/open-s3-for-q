@@ -358,6 +358,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 			}
 		})
 		defer stopPlain()
+		// RunVersityGW waits up to 10 s for the transfers on its own port before it gets to stopsFirst.
+		// The plain port must not take new requests meanwhile, nor add its own 10 s after them.
+		context.AfterFunc(runCtx, stopPlain)
 		be = stopsFirst{be, stopPlain}
 	}
 

@@ -437,7 +437,8 @@ none for HEAD. The Go runtime's and the process's own metrics (`go_*`, `process_
   constructor and the options `RunVersityGW` builds from our config, on the same backend, IAM and
   metrics middleware. Each server sees whether its own connection is TLS, so SSE-C's TLS
   requirement and `aws:SecureTransport` stay right on both ports, which a proxy between them
-  would break. The plain server stops before `RunVersityGW` closes the backend.
+  would break. A stop ends both servers at once, each with 10 s for its transfers, and the plain
+  one has stopped before `RunVersityGW` closes the backend.
 - Both servers keep connections alive (`KeepAlive`, `s3api.WithKeepAlive`). versitygw leaves it
   off by default, which answers every request with `Connection: close`, so each request paid a
   new TCP and TLS handshake.

@@ -64,6 +64,8 @@ behavior.
 - The server refuses a word on its command line that is no flag. Every flag after one was ignored,
   so `-tls-cert` behind it left S3 on plain HTTP. `-h` prints the flags and exits with 0, and a
   wrong flag is reported once. The app's own start is not affected.
+- A stop closes the plain HTTP port together with the HTTPS one. The plain port took new requests
+  until the transfers on the other had ended, and the stop could take 20 seconds in place of 10.
 - The service's start fails when another server already answers on the console's port. App Center
   showed the app as running while the new server had ended.
 - A start at boot and one from App Center wait for each other. The script runs under two names

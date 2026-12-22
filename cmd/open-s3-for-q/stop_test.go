@@ -47,7 +47,7 @@ func slowUpload(t *testing.T, gw running, key registry.Key, bucket, folder strin
 	req.ContentLength = int64(len(first) + len(second))
 	uploaded := make(chan string, 1)
 	go func() {
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := gw.httpClient().Do(req)
 		if err != nil {
 			uploaded <- err.Error()
 			return
@@ -76,6 +76,39 @@ func slowUpload(t *testing.T, gw running, key registry.Key, bucket, folder strin
 	}
 }
 
+// waitClosed waits until addr takes no connection.
+func waitClosed(t *testing.T, addr string) {
+	t.Helper()
+	waitFor(t, addr+" to close", func() bool {
+		conn, err := net.Dial("tcp", addr)
+		if err == nil {
+			conn.Close()
+		}
+		return err != nil
+	})
+}
+
+// A stop closes the HTTPS port and the plain one at once, and waits for the uploads under way on both.
+func TestAStopClosesBothPortsAtOnce(t *testing.T) {
+	s := newSite(t)
+	folder1, folder2 := s.addBucket("bkt1", "alice"), s.addBucket("bkt2", "alice")
+	key := s.addUser(localUser("alice"))
+	https, plain := startTLSGateway(t, s)
+	finish1, finish2 := slowUpload(t, https, key, "bkt1", folder1), slowUpload(t, plain, key, "bkt2", folder2)
+
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		https.stop()
+	}()
+	waitClosed(t, https.addr)
+	waitClosed(t, plain.addr)
+
+	finish2()
+	finish1()
+	<-stopped
+}
+
 // A stop waits for the transfers under way, and the console answers meanwhile. A change made then
 // is applied like any other: no bucket is closed under the transfer, and an upload is stored.
 func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
@@ -93,13 +126,7 @@ func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
 		defer close(stopped)
 		gw.stop()
 	}()
-	waitFor(t, "the S3 port to close", func() bool {
-		conn, err := net.Dial("tcp", gw.addr)
-		if err == nil {
-			conn.Close()
-		}
-		return err != nil
-	})
+	waitClosed(t, gw.addr)
 
 	var out any
 	if status := browser.do("PUT", "/api/v1/spaces/bkt2-space/users", map[string][]string{"users": {}}, &out); status != http.StatusOK {
