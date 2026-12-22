@@ -26,11 +26,13 @@ type Entry struct {
 }
 
 // Log is the activity log, safe for concurrent use. It keeps in memory every
-// entry of its file; the file is trimmed only when it is opened.
+// entry of its file; the file is trimmed only when it is opened. Only a file
+// that cannot be read fails Open: writing it never does.
 type Log struct {
 	path    string
 	mu      sync.Mutex
 	entries []Entry // oldest first, as in the file
+	cut     bool    // the file may end in the middle of a line
 }
 
 // Open reads the log at path. A missing file is an empty log.
@@ -53,12 +55,13 @@ func Open(path string) (*Log, error) {
 	if len(data) > 0 && data[len(data)-1] != '\n' {
 		// End the cut line, or the next entry would be written onto it and lost with it.
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
-		if err != nil {
-			return nil, err
+		if err == nil {
+			_, err = f.Write([]byte{'\n'})
+			err = errors.Join(err, f.Close())
 		}
-		_, err = f.Write([]byte{'\n'})
-		if err := errors.Join(err, f.Close()); err != nil {
-			return nil, err
+		if err != nil {
+			l.cut = true // Add ends it then
+			slog.Warn("activity log not ended after a cut line", slog.Any("err", err))
 		}
 	}
 	if len(l.entries) > trimAbove {
@@ -68,8 +71,11 @@ func Open(path string) (*Log, error) {
 		for _, e := range l.entries {
 			enc.Encode(e) //nolint:errcheck // a time and a string always encode
 		}
+		// The file stays long until a later start can write it; the entries above are all that is used.
 		if err := registry.WriteFile(path, buf.Bytes()); err != nil {
-			return nil, err
+			slog.Warn("activity log not trimmed", slog.Any("err", err))
+		} else {
+			l.cut = false
 		}
 	}
 	return l, nil
@@ -84,11 +90,15 @@ func (l *Log) Add(text string) {
 	defer l.mu.Unlock()
 	l.entries = append(l.entries, e)
 	line, _ := json.Marshal(e) // a time and a string always encode
+	if l.cut {
+		line = append([]byte{'\n'}, line...) // a blank line is left out at the next start
+	}
 	f, err := os.OpenFile(l.path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err == nil {
 		_, err = f.Write(append(line, '\n'))
 		err = errors.Join(err, f.Close())
 	}
+	l.cut = err != nil // a write that failed may have left part of its line
 	if err != nil {
 		slog.Warn("activity not recorded", slog.String("text", text), slog.Any("err", err))
 	}

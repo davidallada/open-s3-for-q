@@ -30,6 +30,8 @@ behavior.
   reported as written, and replaced the older ones. A backup that would hold no registry now fails.
 - Change backup no longer moves the backup to another folder while the saved one is missing. The
   form keeps the saved folder, marked "not there now", and saving it is refused until it is back.
+- The server starts when the activity log cannot be shortened or repaired, as on a full volume. It
+  stopped with an error, and served no bucket.
 
 ## [0.5.5] - 2026-12-19
 

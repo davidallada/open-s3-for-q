@@ -257,7 +257,8 @@ Beside it in the same directory:
 - `last-used.json`: when each access key was last used, to the minute, written at most once a
   minute and at shutdown. It is apart so that S3 traffic never rewrites the file with the secrets.
 - `activity.jsonl`: the console's activity log, one JSON line per change or per bucket that stops
-  or starts being served; at start, more than 2,000 entries are cut to the newest 1,000.
+  or starts being served; at start, more than 2,000 entries are cut to the newest 1,000. When that
+  write fails, as on a full volume, it is logged and the server starts.
 
 ### Backup
 
