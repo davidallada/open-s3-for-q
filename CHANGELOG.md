@@ -46,6 +46,10 @@ behavior.
   after it failed. Backup and Overview say what happened.
 - A second server started on the same state folder exits at once. It deleted the unfinished uploads
   of the one running before it noticed that the port was taken, and those uploads failed.
+- The hourly clean-up of abandoned multipart uploads aborts all of them. It stopped after the
+  first 1,000 in a bucket until the next hour.
+- The parts of an upload whose abort was cut off by a kill are deleted at the next start. They
+  stayed on disk for good.
 
 ## [0.5.5] - 2026-12-19
 

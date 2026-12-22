@@ -19,6 +19,9 @@ const (
 	// inProgressSuffix ends the name versitygw gives an upload directory while
 	// CompleteMultipartUpload assembles it: <uploadId>.<etag>.inprogress.
 	inProgressSuffix = ".inprogress"
+	// abortingSuffix ends the name versitygw gives an upload directory while
+	// AbortMultipartUpload deletes it: <uploadId>.aborting.
+	abortingSuffix = ".aborting"
 	// objectNameAttr, on the key directory that holds an object's uploads
 	// (.sgwtmp/multipart/<sha256 of key>), holds the object's key.
 	objectNameAttr = "objname"
@@ -38,8 +41,9 @@ const (
 // kill came after the object was published, the directory is removed instead:
 // restored, it would let a retry write the old bytes over a newer object.
 //
-// It also removes temp files of writes that never finished, which nothing
-// else would ever delete.
+// It also removes temp files of writes that never finished, and what is left
+// of uploads that were being aborted, which nothing else would ever delete:
+// versitygw hides those uploads too.
 //
 // It runs as root and deletes, in folders that NAS users can write to over
 // SMB or NFS. So inside the folder it follows no link it finds: a staging
@@ -84,6 +88,13 @@ func recoverInterrupted(name, folder string) (err error) {
 			return err
 		}
 		for _, u := range uploads {
+			if u.IsDir() && strings.HasSuffix(u.Name(), abortingSuffix) {
+				if err := root.RemoveAll(filepath.Join(keyDir, u.Name())); err != nil {
+					return err
+				}
+				slog.Info("removed the leftovers of an aborted multipart upload", slog.String("bucket", name), slog.String("upload_id", strings.TrimSuffix(u.Name(), abortingSuffix)))
+				continue
+			}
 			if !u.IsDir() || !strings.HasSuffix(u.Name(), inProgressSuffix) {
 				continue
 			}

@@ -23,6 +23,8 @@ func TestRecoverInterrupted(t *testing.T) {
 		"b/.sgwtmp/multipart/k1/def.456": "orphaned part temp",
 		"b/.sgwtmp/multipart/k1/up1.etag-2.inprogress/1":      "part",
 		"b/.sgwtmp/multipart/k1/up2/1":                        "part of an untouched upload",
+		"b/.sgwtmp/multipart/k1/up4.aborting/1":               "part of an aborted upload",
+		"b/.sgwtmp/multipart/k3/up5.aborting/1":               "part of the key's only upload",
 		"linked/.sgwtmp/ghi.789":                              "orphaned object temp",
 		"linked/.sgwtmp/multipart/k2/up3.etag-1.inprogress/1": "part",
 	}
@@ -58,6 +60,8 @@ func TestRecoverInterrupted(t *testing.T) {
 		"b/.sgwtmp/multipart/k1/up1.etag-2.inprogress": false,
 		"b/.sgwtmp/multipart/k1/up1/1":                 true,
 		"b/.sgwtmp/multipart/k1/up2/1":                 true,
+		"b/.sgwtmp/multipart/k1/up4.aborting":          false,
+		"b/.sgwtmp/multipart/k3/up5.aborting":          false,
 		"linked/.sgwtmp/ghi.789":                       false,
 		"linked/.sgwtmp/multipart/k2/up3/1":            true,
 	} {

@@ -77,7 +77,9 @@ QPKG. We do not write or patch the S3 protocol or the file backend ([decision 3]
   the object does not exist (upstream issue #2542). Before a
   bucket is served (at start, and when a closed bucket opens again, §8), we rename every
   `*.inprogress` directory under each bucket's `.sgwtmp` back to `<uploadId>` and delete orphaned
-  temp files there. Tested by hand on the NAS: the retried Complete then produces the correct object. Remove this when upstream fixes the issue. Two rules keep the
+  temp files there. Tested by hand on the NAS: the retried Complete then produces the correct object. Remove this when upstream fixes the issue.
+  A kill during AbortMultipartUpload leaves `<uploadId>.aborting`, which versitygw hides and never
+  deletes; we delete it at the same moment. Two rules keep the
   recovery itself safe (both found by review, both tested):
   - If the object is already there and carries this upload's ID, the kill came after the object
     was published. The directory is then removed, not restored: restored, a late retry would write
