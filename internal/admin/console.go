@@ -274,7 +274,7 @@ func (v *view) Reach(user string) []string {
 	return names
 }
 
-// BucketKeys counts the keys of user that reach the bucket.
+// BucketKeys counts the keys of user that reach the bucket. One that is turned off reaches none.
 func (v *view) BucketKeys(user, bucket string) int {
 	u, b := v.User(user), v.Bucket(bucket)
 	if u == nil || b == nil {
@@ -282,7 +282,7 @@ func (v *view) BucketKeys(user, bucket string) int {
 	}
 	n := 0
 	for _, k := range u.Keys {
-		if v.State.Level(k, b.Bucket) != "" {
+		if !k.Off && v.State.Level(k, b.Bucket) != "" {
 			n++
 		}
 	}

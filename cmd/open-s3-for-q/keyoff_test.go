@@ -36,3 +36,16 @@ func TestConsoleTurnsAKeyOff(t *testing.T) {
 		t.Errorf("saved key: off %v, secret kept %v; want it off with its secret", k.Off, k.SecretKey == key.SecretKey)
 	}
 }
+
+// S3 refuses a key that is turned off, so the bucket panel does not count it as one that reaches the bucket.
+func TestConsoleBucketPanelLeavesOutKeysTurnedOff(t *testing.T) {
+	s, _ := consoleSite(t)
+	s.addBucket("bucket1", "alice")
+	key := s.addUser(localUser("alice"))
+	s.addUser(localUser("alice"))
+	browser := s.start().adminClient(t)
+
+	browser.page("/buckets?edit=bucket1", ">2 keys reach it<")
+	browser.done("/keys/off", url.Values{"key": {key.AccessKey}, "off": {"1"}})
+	browser.page("/buckets?edit=bucket1", ">1 key reaches it<")
+}
