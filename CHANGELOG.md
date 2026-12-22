@@ -61,6 +61,9 @@ behavior.
   stayed closed until a restart.
 - An upload that is under way while its bucket is closed and opened again is stored. The repair at
   the opening deleted its temporary file, and the client got an error.
+- The server refuses a word on its command line that is no flag. Every flag after one was ignored,
+  so `-tls-cert` behind it left S3 on plain HTTP. `-h` prints the flags and exits with 0, and a
+  wrong flag is reported once. The app's own start is not affected.
 - The service's start fails when another server already answers on the console's port. App Center
   showed the app as running while the new server had ended.
 - A start at boot and one from App Center wait for each other. The script runs under two names

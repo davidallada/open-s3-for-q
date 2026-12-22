@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -71,8 +72,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	pprofListen := fs.String("pprof-listen", "", "Go profiling (net/http/pprof) listen address, 127.0.0.1:port; empty means none")
 	// docs/architecture.md section 2 says why a day.
 	abortAfter := fs.Duration("abort-uploads-after", 24*time.Hour, "abort a multipart upload that no part has reached for this long; 0 never aborts")
+	fs.SetOutput(io.Discard) // Parse would print the error that main prints
 	if err := fs.Parse(args); err != nil {
+		fs.SetOutput(os.Stderr)
+		fs.Usage()
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
 		return err
+	}
+	if fs.NArg() > 0 {
+		// Parse stops at the first word that is no flag, so every flag after it would be ignored.
+		return fmt.Errorf("unexpected argument %q: every setting is a flag that starts with \"-\"", fs.Arg(0))
 	}
 	if *stateDir == "" {
 		return errors.New("-state-dir is required")
