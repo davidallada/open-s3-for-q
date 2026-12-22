@@ -9,7 +9,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/versity/versitygw/s3api/utils"
 )
@@ -682,5 +684,82 @@ func TestASecretDoesNotStartWithADash(t *testing.T) {
 	}
 	if keys := r.State().Keys; len(keys) != 1 {
 		t.Errorf("%d keys are saved; want 1", len(keys))
+	}
+}
+
+// While a change is being written to disk, lookups are answered from the state before it, the
+// change has not returned, and a second change waits. Both are kept.
+func TestLookupsDoNotWaitForASave(t *testing.T) {
+	r := accessRegistry(t)
+	key := aliceKey(t, r, FullAccess)
+
+	save := saveFile
+	t.Cleanup(func() { saveFile = save })
+	saving, release := make(chan struct{}), make(chan struct{})
+	saveFile = func(path string, data []byte) error {
+		saving <- struct{}{}
+		<-release
+		return save(path, data)
+	}
+
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() { first <- r.SetKeyOff(key.AccessKey, true) }()
+	<-saving
+	go func() { second <- r.RemoveBucket("bucket-b") }()
+
+	off := make(chan bool, 1)
+	go func() {
+		k, _ := r.Key(key.AccessKey)
+		off <- k.Off
+	}()
+	select {
+	case off := <-off:
+		if off {
+			t.Error("the key is off before that is saved")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a lookup waits for the save")
+	}
+	select {
+	case err := <-first:
+		t.Fatalf("the change returned %v before it was saved", err)
+	case <-saving:
+		t.Fatal("a second change is being saved beside the first, and does not hold it")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	release <- struct{}{}
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+	<-saving
+	release <- struct{}{}
+	if err := <-second; err != nil {
+		t.Fatal(err)
+	}
+	for name, st := range map[string]State{"memory": r.State(), "the file": mustOpen(t, r.path).State()} {
+		if !st.Keys[0].Off || len(st.Buckets) != 1 {
+			t.Errorf("after both changes %s has the key off: %v, and %d buckets; want true and 1", name, st.Keys[0].Off, len(st.Buckets))
+		}
+	}
+}
+
+// Changes made at once are all kept, in memory and in the file, with lookups going on beside them.
+func TestChangesAtOnceAreAllKept(t *testing.T) {
+	r := accessRegistry(t)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			k, err := r.CreateKey("alice", "", FullAccess)
+			if err != nil {
+				t.Error(err)
+			} else if _, ok := r.Key(k.AccessKey); !ok {
+				t.Error("a key is not found once CreateKey has returned")
+			}
+		})
+	}
+	wg.Wait()
+	if inMemory, inFile := len(r.State().Keys), len(mustOpen(t, r.path).State().Keys); inMemory != 20 || inFile != 20 {
+		t.Errorf("after 20 keys made at once there are %d in memory and %d in the file", inMemory, inFile)
 	}
 }

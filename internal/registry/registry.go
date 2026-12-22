@@ -112,9 +112,10 @@ type State struct {
 // Registry holds the state in memory and writes every change to disk before
 // it returns. It holds a few dozen records, so lookups are plain scans.
 type Registry struct {
-	path  string
-	mu    sync.RWMutex
-	state State
+	path     string
+	changing sync.Mutex   // held for a whole change, the save included, so changes go one at a time
+	mu       sync.RWMutex // guards state; never held while the file is written, or requests would wait for the disk
+	state    State
 }
 
 // Open loads the registry at path. A missing file is an empty registry; a
@@ -570,12 +571,16 @@ func (r *Registry) ClearBackup() error {
 	})
 }
 
+// saveFile is WriteFile. A variable so a test can hold a save.
+var saveFile = WriteFile
+
 // change applies edit to a copy of the state and keeps it only if it was
-// saved, so memory never runs ahead of the file.
+// saved, so memory never runs ahead of the file. Until then readers get the
+// state before the change.
 func (r *Registry) change(edit func(*State) error) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	next := r.state.clone()
+	r.changing.Lock()
+	defer r.changing.Unlock()
+	next := r.State()
 	if err := edit(&next); err != nil {
 		return err
 	}
@@ -584,9 +589,11 @@ func (r *Registry) change(edit func(*State) error) error {
 	if err != nil {
 		return err
 	}
-	if err := WriteFile(r.path, data); err != nil {
+	if err := saveFile(r.path, data); err != nil {
 		return err
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.state = next
 	return nil
 }
