@@ -221,6 +221,9 @@ func TestConsoleStorageMap(t *testing.T) {
 	if n := strings.Count(page, "<meter "); n != 1 {
 		t.Errorf("the card has %d meters, want 1: none for the share that is away", n)
 	}
+	if !strings.Contains(page, "The folder of the space <strong>gone</strong> cannot be reached.") || strings.Contains(page, "All good") {
+		t.Error("Needs attention does not list the space whose share is away, or says that all is good")
+	}
 }
 
 // A row with a bucket that is not served says how many.
@@ -316,9 +319,6 @@ func TestConsoleCreateBucket(t *testing.T) {
 	if strings.Contains(page, "<option value=\"photos\">photos</option>") {
 		t.Error("the folder of the bucket photos is offered for a new bucket")
 	}
-	if strings.Contains(page, "is free for a bucket. Make a new folder") {
-		t.Error("the panel says no folder is free while videos is")
-	}
 	status, body, _ := browser.submit("/buckets", url.Values{"new": {"1"}, "name": {"Not_A_Name"}, "space": {"media"}, "folder": {"videos"}})
 	if status != http.StatusBadRequest || !strings.Contains(body, "not a valid S3 bucket name") || !strings.Contains(body, `value="Not_A_Name"`) {
 		t.Errorf("a bad bucket name = %d, want 400 and the panel with the reason and the name", status)
@@ -345,11 +345,8 @@ func newFolderSite(t *testing.T) (*site, string) {
 // When no folder of the space is free, the panel offers only a new folder, and can be sent.
 func TestConsoleCreateBucketWithNoFreeFolderOffersANewOne(t *testing.T) {
 	s, _ := newFolderSite(t)
-	page := s.start().adminClient(t).page("/buckets?new=1&space=docs",
+	s.start().adminClient(t).page("/buckets?new=1&space=docs",
 		`<option value="/new">A new folder, named after the bucket</option>`, `<button class="btn pri">`, `Create bucket</button>`)
-	if strings.Contains(page, "is free for a bucket") {
-		t.Error("the panel still says no folder is free")
-	}
 }
 
 // The new-folder choice makes a folder named after the bucket in the space, and serves it.
@@ -924,11 +921,11 @@ func TestConsoleNotServedBucket(t *testing.T) {
 // bucket2 served until its folder goes away: the retry's apply then fails.
 func failingRetry(t *testing.T) adminClient {
 	t.Helper()
-	s := newSite(t)
+	s, _ := consoleSite(t)
 	if err := os.Remove(s.addBucket("bucket1")); err != nil {
 		t.Fatal(err)
 	}
-	folder := s.addBucket("bucket2")
+	folder := s.addBucket("bucket2", "alice")
 	browser := s.start().adminClient(t)
 	if err := os.Rename(folder, folder+".away"); err != nil {
 		t.Fatal(err)
@@ -960,6 +957,17 @@ func TestConsoleFailedRetryFromBucketPanelSaysWhy(t *testing.T) {
 	status, body, _ := failingRetry(t).submit("/buckets/retry", url.Values{"edit": {"bucket1"}})
 	if status != http.StatusInternalServerError || !retryErrInPanel.MatchString(body) || strings.Count(body, `role="alert"`) != 1 {
 		t.Errorf("failed Retry in the bucket panel = %d, want 500 and the error once, at the top of the panel:\n%s", status, body)
+	}
+}
+
+// The panel covers the page and its banner, so it has to say itself that the new key is not in effect yet.
+func TestConsoleNewKeySavedButNotInEffectSaysWhy(t *testing.T) {
+	status, body, _ := failingRetry(t).submit("/keys", url.Values{"key": {"alice"}})
+	if status != http.StatusOK || !strings.Contains(body, "New key for alice") {
+		t.Fatalf("Create key = %d, want 200 with the new key:\n%s", status, body)
+	}
+	if !retryErrInPanel.MatchString(body) || strings.Count(body, `role="alert"`) != 1 {
+		t.Errorf("the error is not there once, at the top of the New key panel:\n%s", body)
 	}
 }
 

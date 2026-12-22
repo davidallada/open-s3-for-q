@@ -8,7 +8,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A group keeps one waiting run and cancels the others. So a push to main has a group of its own:
+  # every commit there gets its result, which a release needs.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -25,6 +27,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          # The first job to finish saves a key's cache, for good. So each job that builds the
+          # server has its own key, or one would be left with what the other built.
+          cache-dependency-path: go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: go mod tidy leaves no diff
@@ -56,9 +61,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false # this job builds only actionlint
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
-      # The runner has python3 but no pip, so zizmor comes as its release binary, checked by hash.
+      # zizmor comes as its release binary: one file, checked by hash.
       - name: zizmor
         env:
           ZIZMOR_VERSION: 1.32.0
@@ -84,6 +89,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          # Not the key of check.
+          cache-dependency-path: |
+            go.sum
+            scripts/build-qpkg.sh
       - run: scripts/build-qpkg.sh
       # The NAS has an old glibc, so the binary the package ships must be static.
       - name: the packaged binary is static
@@ -99,6 +108,7 @@ jobs:
       - name: service script, linted and run against the binary
         run: |
           shellcheck -s sh qpkg/shared/open-s3-for-q.sh test/qpkg/service_test.sh scripts/build-qpkg.sh qpkg/package_routines scripts/repo-xml.sh scripts/prepare-release.sh
+          shellcheck scripts/configure-github-repo.sh # bash
           sh test/qpkg/service_test.sh qpkg/x86_64/open-s3-for-q
       # App Center reads repository.xml from main, so it must name the version qpkg.cfg builds.
       # Only <cachechk>, the time it was made, may differ.

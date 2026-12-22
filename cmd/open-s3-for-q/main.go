@@ -60,7 +60,7 @@ func main() {
 // run serves until ctx is cancelled. Secrets come from the environment so they never appear in argv.
 // The root key is the administrator's; every other access key belongs to a NAS user.
 func run(ctx context.Context, args []string, getenv func(string) string, nas platform.Platform) error {
-	fs := flag.NewFlagSet("open-s3-for-q", flag.ContinueOnError)
+	fs := flag.NewFlagSet("open-s3-for-q", flag.ExitOnError)
 	stateDir := fs.String("state-dir", "", "directory for the app's own state, readable by root only (required)")
 	listen := fs.String("listen", ":7070", "S3 listen address, host:port or :port")
 	adminListen := fs.String("admin-listen", "", "console and admin API listen address, 127.0.0.1:port behind the NAS's web server; empty means neither")
@@ -71,8 +71,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	pprofListen := fs.String("pprof-listen", "", "Go profiling (net/http/pprof) listen address, 127.0.0.1:port; empty means none")
 	// docs/architecture.md section 2 says why a day.
 	abortAfter := fs.Duration("abort-uploads-after", 24*time.Hour, "abort a multipart upload that no part has reached for this long; 0 never aborts")
-	if err := fs.Parse(args); err != nil {
-		return err
+	_ = fs.Parse(args) // exits on -h and on an unknown flag
+	if fs.NArg() > 0 {
+		// Parse stops at the first word that is no flag, so every flag after it would be ignored.
+		return fmt.Errorf("unexpected argument %q: every setting is a flag that starts with \"-\"", fs.Arg(0))
 	}
 	if *stateDir == "" {
 		return errors.New("-state-dir is required")
@@ -87,11 +89,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 			return fmt.Errorf("-listen-http %q: %w", *listenHTTP, err)
 		}
 	}
-	var metricsPort string
+	var metricsHost, metricsPort string
 	if *metricsListen != "" {
 		var err error
-		if _, metricsPort, err = net.SplitHostPort(*metricsListen); err != nil {
+		if metricsHost, metricsPort, err = net.SplitHostPort(*metricsListen); err != nil {
 			return fmt.Errorf("-metrics-listen %q: %w", *metricsListen, err)
+		}
+		if net.ParseIP(metricsHost).IsUnspecified() {
+			metricsHost = "" // 0.0.0.0 or ::, every address, as when none is given
 		}
 	}
 	// The backend changes the working directory, so relative paths are fixed now.
@@ -109,6 +114,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		return errors.New("OS3Q_ROOT_ACCESS_KEY and OS3Q_ROOT_SECRET_KEY must be set")
 	}
 
+	state, err := lockState(*stateDir)
+	if err != nil {
+		return err
+	}
+	defer state.Close() // last, when nothing writes there any more
 	reg, err := registry.Open(filepath.Join(*stateDir, "registry.json"))
 	if err != nil {
 		return fmt.Errorf("open registry: %w", err)
@@ -121,7 +131,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	if err != nil {
 		return err
 	}
-	apply := func() error { return gw.Apply(ctx, reg.State) }
+	// Not cancelled by a stop: the console answers while the transfers under way finish, and on a
+	// cancelled context every bucket would fail to apply and be closed under them. Closing the
+	// backend meanwhile does not disturb an apply: posix's Shutdown only closes an fd of its own.
+	apply := func() error { return gw.Apply(context.WithoutCancel(ctx), reg.State) }
 	_ = apply() // Apply reports each bucket it closes; the others are served
 
 	// When each key was last used is kept apart from the registry, which holds the secrets and
@@ -175,22 +188,31 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	})
 	every(time.Minute, nil, ids.Save)
 
+	var serving atomic.Bool // once every S3 port is open
 	if *adminListen != "" {
 		// The admin API trusts the NAS's session cookie and speaks plain HTTP. On another
 		// address a browser would send that cookie to it in clear.
 		if host, _, err := net.SplitHostPort(*adminListen); err != nil || !net.ParseIP(host).IsLoopback() {
 			return fmt.Errorf("-admin-listen %q: must be a loopback address with a port, such as 127.0.0.1:7071", *adminListen)
 		}
-		// For the service script and for monitoring; they need no login.
+		// For the service script and for monitoring; they need no login. Until the S3 ports are open
+		// the start can still fail, so neither says ok before that.
 		mux := http.NewServeMux()
-		mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
-		mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
-			if err := gw.Closed(); err != nil {
-				http.Error(w, err.Error(), http.StatusServiceUnavailable)
-				return
+		okWhen := func(problem func() error) http.HandlerFunc {
+			return func(w http.ResponseWriter, _ *http.Request) {
+				err := errors.New("starting: S3 is not served yet")
+				if serving.Load() {
+					err = problem()
+				}
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusServiceUnavailable)
+					return
+				}
+				fmt.Fprintln(w, "ok")
 			}
-			fmt.Fprintln(w, "ok")
-		})
+		}
+		mux.HandleFunc("GET /healthz", okWhen(func() error { return nil }))
+		mux.HandleFunc("GET /readyz", okWhen(gw.Closed))
 		_, port, err := net.SplitHostPort(*listen)
 		if err != nil {
 			return fmt.Errorf("-listen %q: %w", *listen, err)
@@ -199,7 +221,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		if *tlsCert != "" {
 			scheme = "https"
 		}
-		mux.Handle("/", admin.New(reg, nas, *stateDir, apply, requestBackup, lastBackup.Load, gw.ClosedBuckets, ids.LastUsed, history, admin.S3{Scheme: scheme, Port: port, HTTPPort: plainPort, Region: region, CertFile: *tlsCert, MetricsPort: metricsPort}))
+		mux.Handle("/", admin.New(reg, nas, *stateDir, apply, requestBackup, lastBackup.Load, gw.ClosedBuckets, ids.LastUsed, history, admin.S3{Scheme: scheme, Port: port, HTTPPort: plainPort, Region: region, CertFile: *tlsCert, MetricsHost: metricsHost, MetricsPort: metricsPort}))
 		// Plain HTTP: browsers reach it through the NAS's web server, which has the certificate.
 		srv, err := serveHTTP(*adminListen, "console and admin API", mux)
 		if err != nil {
@@ -265,7 +287,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	}
 
 	cfg := &embedgw.Config{
-		S3Options:      s3Options,
+		// The plain HTTP port, if any, is open before RunVersityGW opens this server's.
+		S3Options:      append(s3Options, s3api.WithOnListen(func() { serving.Store(true) })),
 		RootUserAccess: access,
 		RootUserSecret: secret,
 		Region:         region,
@@ -289,7 +312,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		MaxRequests:       100000,
 		MultipartMaxParts: 10000,
 		// Off by default, which answers every request with Connection: close; it clears fiber's
-		// DisableKeepalive (s3api/server.go:148).
+		// DisableKeepalive (s3api/server.go:146).
 		KeepAlive: true,
 		// Each TLS object download is copied through one buffer of this size for the lifetime of
 		// the request, so it is size times the concurrent downloads. Upstream's default is now
@@ -303,7 +326,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	if *listenHTTP != "" {
 		// RunVersityGW gives every port in Ports the one certificate and runs once per process, so the
 		// plain port is a second server from versitygw's own constructor, on the same backend and IAM.
-		// Its options are those RunVersityGW builds from cfg (embedgw.go:871-935); the nil logger, event
+		// Its options are those RunVersityGW builds from cfg (embedgw.go:905-969); the nil logger, event
 		// sender and metrics manager are what RunVersityGW has when cfg sets none of them.
 		bound := make(chan struct{})
 		plain, err := s3api.New(be, middlewares.RootUserConfig{Access: access, Secret: secret}, region, ids, nil, nil, nil, nil,
@@ -336,6 +359,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 			}
 		})
 		defer stopPlain()
+		// RunVersityGW waits up to 10 s for the transfers on its own port before it gets to stopsFirst.
+		// The plain port must not take new requests meanwhile, nor add its own 10 s after them.
+		context.AfterFunc(runCtx, stopPlain)
 		be = stopsFirst{be, stopPlain}
 	}
 
@@ -348,9 +374,30 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	return nil
 }
 
+// lockState makes the state directory this process's own until the returned file is closed or the
+// process ends, however it ends. The start deletes the temp files of uploads that a kill left behind:
+// while another server runs on the directory, those are its uploads under way.
+func lockState(dir string) (*os.File, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, fmt.Errorf("another server is running on the state directory %s", dir)
+		}
+		return nil, fmt.Errorf("lock the state directory %s: %w", dir, err)
+	}
+	return f, nil
+}
+
 // stopsFirst runs stop before the backend shuts down. RunVersityGW shuts the backend down as soon as
-// its own server is down (embedgw.go:1390-1416); the plain HTTP server is stopped first so no request
-// reaches a backend after its Shutdown. In v1.12.1-0.20261211235622-061dc711f1d3 posix's Shutdown
+// its own server is down (embedgw.go:1424-1450); the plain HTTP server is stopped first so no request
+// reaches a backend after its Shutdown. In v1.12.1-0.20261216214628-dc39607ff57e posix's Shutdown
 // only closes an fd nothing else uses (posix.go:749-751).
 type stopsFirst struct {
 	backend.Backend

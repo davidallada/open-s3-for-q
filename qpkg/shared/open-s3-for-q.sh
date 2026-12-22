@@ -8,6 +8,7 @@ S3_HTTP_ADDR=":7074"         # plain HTTP for clients that reach the NAS by IP, 
 ADMIN_ADDR="127.0.0.1:7071" # loopback only: QTS's web server passes /open-s3-for-q on to it
 METRICS_ADDR=":7072"         # Prometheus scrapes it over the network; it holds no secret and no name
 PPROF_ADDR=""               # Go profiling on a loopback address such as 127.0.0.1:7075; empty means off
+START_WAIT=60               # seconds until a start gives up; QPKG_TIMEOUT in qpkg.cfg covers it and the stop after it
 PIDFILE="/var/run/$QPKG_NAME.pid"
 LOCK="$PIDFILE.lock"
 
@@ -40,14 +41,18 @@ running() {
 }
 
 # One start, stop or restart at a time. The lock is a link to its holder's PID (ln -s is atomic),
-# and one whose holder is no longer this script, which a killed run leaves, is taken over.
+# and one whose holder is no longer this script, which a killed run leaves, is taken over. QTS runs
+# the script under two names, in init.d and in rcS.d; both hold the package's name.
 lock() {
     until ln -s "$$" "$LOCK" 2>/dev/null; do
-        holder=$(readlink "$LOCK") && ! grep -qF "${0##*/}" "/proc/$holder/cmdline" 2>/dev/null && [ "$(readlink "$LOCK")" = "$holder" ] && rm -f "$LOCK"
+        holder=$(readlink "$LOCK") && ! grep -qF "$QPKG_NAME" "/proc/$holder/cmdline" 2>/dev/null && [ "$(readlink "$LOCK")" = "$holder" ] && rm -f "$LOCK"
         sleep 1
     done
     trap 'rm -f "$LOCK"' EXIT
 }
+
+# Seconds since boot: the clock can still jump while the NAS boots.
+uptime_s() { cut -d. -f1 /proc/uptime; }
 
 do_start() {
     [ -d "$QPKG_ROOT" ] || { event 2 "install path is missing"; return 1; }
@@ -108,6 +113,13 @@ do_start() {
         fi
     fi
 
+    # A server that the PID file does not name, such as one whose PID file was lost, would answer
+    # below in place of ours.
+    if /sbin/curl --silent --fail --max-time 1 "http://$ADMIN_ADDR/healthz" >/dev/null 2>&1; then
+        event 2 "another process answers on $ADMIN_ADDR already; stop it first"
+        return 1
+    fi
+
     (
         set -a
         # shellcheck source=/dev/null
@@ -117,10 +129,16 @@ do_start() {
         exec setsid "$QPKG_ROOT/$QPKG_NAME" -state-dir "$STATE" -listen "$S3_ADDR" -listen-http "$S3_HTTP_ADDR" -tls-cert "$CERT" -tls-key "$KEY" -admin-listen "$ADMIN_ADDR" -metrics-listen "$METRICS_ADDR" -pprof-listen "$PPROF_ADDR" >>"$LOG" 2>&1
     ) &
     pid=$!
-    echo "$pid" >"$PIDFILE"
+    if ! echo "$pid" >"$PIDFILE"; then
+        # Without the file, no stop would find the server.
+        kill -9 "$pid"
+        rm -f "$PIDFILE"
+        event 2 "cannot write $PIDFILE; the service was stopped again"
+        return 1
+    fi
 
     # Success only once it answers: App Center shows "running" from our exit code.
-    i=0
+    give_up=$(($(uptime_s) + START_WAIT))
     until /sbin/curl --silent --fail --max-time 1 "http://$ADMIN_ADDR/healthz" >/dev/null 2>&1; do
         # Not running(): until the subshell has exec'd, its exe is the shell.
         if ! kill -0 "$pid" 2>/dev/null; then
@@ -128,10 +146,9 @@ do_start() {
             event 2 "the service exited at start; see $LOG"
             return 1
         fi
-        i=$((i + 1))
-        if [ "$i" -ge 60 ]; then
+        if [ "$(uptime_s)" -ge "$give_up" ]; then
             do_stop
-            event 2 "the service did not answer within 60 s; see $LOG"
+            event 2 "the service did not answer within $START_WAIT s; see $LOG"
             return 1
         fi
         sleep 1

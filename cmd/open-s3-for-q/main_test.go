@@ -158,14 +158,17 @@ func TestRunRejectsBadConfig(t *testing.T) {
 	}{
 		{"no state dir", nil, keys},
 		{"no credentials", []string{"-state-dir", t.TempDir()}, nil},
-		{"unknown flag", []string{"-nope"}, keys},
+		{"a word that is no flag", []string{"-state-dir", t.TempDir(), "-listen", "127.0.0.1:0", "stray", "-tls-cert", "cert.pem"}, keys},
 		{"admin API on an address other machines reach", []string{"-state-dir", t.TempDir(), "-admin-listen", ":7071"}, keys},
 		{"profiling on an address other machines reach", []string{"-state-dir", t.TempDir(), "-pprof-listen", ":7075"}, keys},
 		{"plain HTTP port beside a -listen that is plain HTTP already", []string{"-state-dir", t.TempDir(), "-listen-http", "127.0.0.1:0"}, keys},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := run(t.Context(), tc.args, env(tc.env), &platform.Fake{}); err == nil {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			time.AfterFunc(5*time.Second, cancel) // a config that is taken serves until then
+			if err := run(ctx, tc.args, env(tc.env), &platform.Fake{}); err == nil {
 				t.Fatal("run returned nil, want an error")
 			}
 		})

@@ -112,9 +112,10 @@ type State struct {
 // Registry holds the state in memory and writes every change to disk before
 // it returns. It holds a few dozen records, so lookups are plain scans.
 type Registry struct {
-	path  string
-	mu    sync.RWMutex
-	state State
+	path     string
+	changing sync.Mutex   // held for a whole change, the save included, so changes go one at a time
+	mu       sync.RWMutex // guards state; never held while the file is written, or requests would wait for the disk
+	state    State
 }
 
 // Open loads the registry at path. A missing file is an empty registry; a
@@ -155,17 +156,30 @@ func parse(data []byte) (State, error) {
 	switch err := json.Unmarshal(f.Keys, &byID); {
 	case len(f.Keys) == 0:
 	case err == nil:
-		s.Keys = slices.SortedFunc(maps.Values(byID), func(a, b Key) int {
-			return cmp.Or(a.Created.Compare(b.Created), strings.Compare(a.AccessKey, b.AccessKey))
-		})
+		for id, k := range byID {
+			// The file is written by access_key: keys without one would become a single entry.
+			if k.AccessKey != id {
+				return State{}, fmt.Errorf("the key %q has the access_key %q: both must be the same", id, k.AccessKey)
+			}
+		}
+		s.Keys = slices.SortedFunc(maps.Values(byID), compareKeys)
 	case json.Unmarshal(f.Keys, &s.Keys) == nil:
 		for i := range s.Keys {
+			if s.Keys[i].AccessKey == "" {
+				return State{}, fmt.Errorf("a key of the user %q has no access_key", s.Keys[i].User)
+			}
 			s.Keys[i].Access = FullAccess
 		}
 	default:
 		return State{}, err
 	}
 	return s, nil
+}
+
+// compareKeys orders keys by when they were made. The bucket policies list them in this order and
+// are compared byte for byte, so it must be the same before and after a restart.
+func compareKeys(a, b Key) int {
+	return cmp.Or(a.Created.Compare(b.Created), strings.Compare(a.AccessKey, b.AccessKey))
 }
 
 // marshal is the file of a state.
@@ -295,12 +309,18 @@ func (r *Registry) CreateKey(user, label string, access Access) (Key, error) {
 		Created:   time.Now().UTC().Truncate(time.Second),
 		Label:     label,
 	}
+	// The console's commands for aws and mc carry the secret as a word of its own, and both read
+	// one that starts with "-" as an option.
+	if strings.HasPrefix(k.SecretKey, "-") {
+		return r.CreateKey(user, label, access)
+	}
 	if err := r.change(func(s *State) error {
 		var err error
 		if k.Access, err = s.checkAccess(user, access); err != nil {
 			return err
 		}
 		s.Keys = append(s.Keys, k)
+		slices.SortFunc(s.Keys, compareKeys)
 		return nil
 	}); err != nil {
 		return Key{}, err
@@ -470,10 +490,17 @@ func (r *Registry) RemoveBucket(bucket string) error {
 // which RE2 cannot say here.
 var bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
 
+// addressName is a name in the form of an IPv4 address, as versitygw matches it
+// (s3api/utils/utils.go): it refuses every request to such a bucket.
+var addressName = regexp.MustCompile(`^([0-9]{1,3}\.){3}[0-9]{1,3}$`)
+
 // CheckBucketName refuses a name AddBucket would refuse for its form.
 func CheckBucketName(name string) error {
 	if !bucketName.MatchString(name) || strings.Contains(name, "..") {
 		return invalid("The name %q is not a valid S3 bucket name. Use 3 to 63 lower-case letters, digits, hyphens and single dots, starting and ending with a letter or digit.", name)
+	}
+	if addressName.MatchString(name) {
+		return invalid("The name %q is not a valid S3 bucket name: it has the form of an IP address. Pick another name.", name)
 	}
 	return nil
 }
@@ -544,12 +571,16 @@ func (r *Registry) ClearBackup() error {
 	})
 }
 
+// saveFile is WriteFile. A variable so a test can hold a save.
+var saveFile = WriteFile
+
 // change applies edit to a copy of the state and keeps it only if it was
-// saved, so memory never runs ahead of the file.
+// saved, so memory never runs ahead of the file. Until then readers get the
+// state before the change.
 func (r *Registry) change(edit func(*State) error) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	next := r.state.clone()
+	r.changing.Lock()
+	defer r.changing.Unlock()
+	next := r.State()
 	if err := edit(&next); err != nil {
 		return err
 	}
@@ -558,9 +589,11 @@ func (r *Registry) change(edit func(*State) error) error {
 	if err != nil {
 		return err
 	}
-	if err := WriteFile(r.path, data); err != nil {
+	if err := saveFile(r.path, data); err != nil {
 		return err
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.state = next
 	return nil
 }

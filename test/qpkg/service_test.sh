@@ -130,6 +130,66 @@ svc stop || fail "stop returned $?"
 [ ! -e "$pidfile.lock" ] || fail "the lock is left after stop"
 kill "$other"
 
+# QTS runs the script under two names. A run under one waits for a run under the other: here a stop
+# comes while a start still waits for its first answer, which curl holds back.
+mkdir "$box/init.d" "$box/rcS.d"
+cp "$box/svc.sh" "$box/init.d/open-s3-for-q.sh"
+cp "$box/svc.sh" "$box/rcS.d/QS101open-s3-for-q"
+printf '#!/bin/sh\n[ -e "%s/hold" ] && : >"%s/held" && while [ -e "%s/hold" ]; do sleep 0.1; done\nexec curl "$@"\n' "$box" "$box" "$box" >"$box/sbin/curl"
+: >"$box/hold"
+sh "$box/rcS.d/QS101open-s3-for-q" start >"$box/start1" 2>&1 &
+s1=$!
+n=0
+until [ -e "$box/held" ]; do
+    n=$((n + 1))
+    [ $n -le 100 ] || fail "the start did not get to its first check in 10 s"
+    sleep 0.1
+done
+sh "$box/init.d/open-s3-for-q.sh" stop >/dev/null 2>&1 &
+s2=$!
+sleep 2.5 # the stop tries the lock once a second
+[ "$(readlink "$pidfile.lock")" = "$s1" ] || fail "a stop under the script's other name took the lock of a start that runs"
+rm "$box/hold"
+wait $s1 || fail "a start with a stop waiting for it returned $?: $(cat "$box/start1")"
+wait $s2 || fail "the stop that waited returned $?"
+[ ! -f "$pidfile" ] || fail "the stop that waited stopped nothing"
+printf '#!/bin/sh\nexec curl "$@"\n' >"$box/sbin/curl"
+
+# A server that the PID file does not name still answers: a start fails, and does not report that
+# server as its own.
+svc start || fail "start returned $?"
+lost=$(cat "$pidfile")
+rm "$pidfile"
+: >"$box/events"
+for try in 1 2 3; do
+    svc start >/dev/null && fail "start returned success while a server it did not start answers (try $try)"
+done
+grep -q "another process answers" "$box/events" || fail "a start beside a left-over server left no event"
+[ ! -f "$pidfile" ] || fail "a start beside a left-over server left a PID file"
+kill -0 "$lost" 2>/dev/null || fail "a start beside a left-over server stopped it"
+echo "$lost" >"$pidfile"
+svc stop || fail "stop returned $?"
+
+# A start that cannot write the PID file leaves no server behind, which no stop would find.
+mkdir "$pidfile"
+: >"$box/events"
+svc start >/dev/null 2>&1 && fail "start returned success without a PID file"
+grep -q "cannot write $pidfile" "$box/events" || fail "a start without a PID file left no event"
+curl -sf --max-time 1 http://127.0.0.1:17071/healthz >/dev/null 2>&1 && fail "a start that could not write the PID file left its server running"
+rmdir "$pidfile"
+
+# A server that takes connections and never answers makes each check last a second. A start gives up
+# by the clock all the same (13 s here; counting the checks it would be 22 s), and stops the server.
+printf '#!/bin/sh\nsleep 1\nexit 28\n' >"$box/sbin/curl"
+sed 's/^START_WAIT=[0-9]*/START_WAIT=10/' "$box/svc.sh" >"$box/short.sh"
+began=$(date +%s)
+sh "$box/short.sh" start >/dev/null && fail "start returned success although the service never answered"
+took=$(($(date +%s) - began))
+[ "$took" -le 17 ] || fail "a start that waits 10 s for an answer took $took s"
+[ ! -f "$pidfile" ] || fail "a start without an answer left a PID file"
+curl -sf --max-time 1 http://127.0.0.1:17071/healthz >/dev/null 2>&1 && fail "a start without an answer left its server running"
+printf '#!/bin/sh\nexec curl "$@"\n' >"$box/sbin/curl"
+
 # A root key file cut off after its first line is made again, and the start works.
 head -n 1 "$state/root-key.env" >"$box/half-key" && cp "$box/half-key" "$state/root-key.env"
 svc start || fail "start with a cut-off root key file returned $?"

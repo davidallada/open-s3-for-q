@@ -37,6 +37,9 @@ type Gateway struct {
 	keys   map[string][]string // bucket name -> the access keys its policy names
 	closed map[string]string   // bucket name -> why it is not served
 	stuck  map[string]bool     // bucket name -> still linked to a folder the registry no longer gives it
+
+	writesMu sync.Mutex // not mu: Apply holds that one while it works on the disk
+	writes   map[write]int
 }
 
 // Open opens the backend with no bucket served yet. adminKey is the
@@ -93,7 +96,7 @@ func Open(stateDir, adminKey string, reservedDirs []string, event func(string)) 
 	if err != nil {
 		return nil, fmt.Errorf("open posix backend on %s: %w", linkDir, err)
 	}
-	return &Gateway{linkDir: linkDir, adminKey: adminKey, be: be, event: event, open: map[string]string{}}, nil
+	return &Gateway{linkDir: linkDir, adminKey: adminKey, be: be, event: event, open: map[string]string{}, writes: map[write]int{}}, nil
 }
 
 // Backend is what the S3 server serves.
@@ -123,11 +126,12 @@ func (g *Gateway) Apply(ctx context.Context, current func() registry.State) erro
 		want[b.Name] = filepath.Join(space.Path, b.Dir)
 	}
 	unlink := func(name string) error {
-		err := os.Remove(filepath.Join(g.linkDir, name))
-		if err == nil {
-			delete(g.open, name)
+		// A link that something else removed is gone all the same: kept as open, its bucket would never be linked again.
+		if err := os.Remove(filepath.Join(g.linkDir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
 		}
-		return err
+		delete(g.open, name)
+		return nil
 	}
 	// A bucket that should be gone and is still served is reported; it keeps what it had, and the others go on.
 	var errs []error
@@ -145,7 +149,7 @@ func (g *Gateway) Apply(ctx context.Context, current func() registry.State) erro
 		if g.open[name] == folder || stuck[name] {
 			continue
 		}
-		if err := recoverInterrupted(name, folder); err != nil {
+		if err := g.recoverInterrupted(name, folder); err != nil {
 			closed[name] = err.Error()
 			continue
 		}
@@ -164,8 +168,8 @@ func (g *Gateway) Apply(ctx context.Context, current func() registry.State) erro
 			keys[b.Name] = g.keys[b.Name]
 			continue
 		}
-		// Owner and policy are xattrs on the folder, so they outlive us: served without a fresh
-		// write, the folder would have whatever access an earlier run gave. So it is closed.
+		// Owner and policy are xattrs on the folder, so they outlive us: served without the
+		// wanted ones, the folder would have whatever access an earlier run gave. So it is closed.
 		principals, err := setAccess(ctx, g.be, state, b, g.adminKey)
 		if err != nil {
 			closed[b.Name] = err.Error()

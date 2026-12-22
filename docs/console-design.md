@@ -151,6 +151,7 @@ Confirm titles are "Remove the `<kind>` `<name>`?", "Revoke the key `<name>`?" o
 | A member will be added when you save | New | neutral |
 | Nothing needs a look | All good | `ok` |
 | The last backup was written | Written | `ok` |
+| The last backup was written, but the older ones could not be cleaned up | Written, clean-up failed | `warn` |
 | The last backup failed | Failed | `bad` |
 | No backup since the start | Not yet | neutral |
 
@@ -167,7 +168,10 @@ is not told its install folder; only the service script knows it (`QPKG_ROOT`).
 form. On Change backup both are marked optional, and the hint says that left empty the password
 stays as it is. The panel has no Show folders button: a GET of the form would put the password in
 the URL. Its one folder select lists `<share>` (the whole share) and `<share>/<folder>`, only those
-a backup may go to.
+a backup may go to. On Change backup the saved folder is always in it too, and selected when the
+panel opens; a refused form keeps the folder picked. One of these two that cannot be offered reads
+"`<folder>` (not there now)", by its path when the NAS has no share that holds it. Saving a saved
+folder that is still missing is refused under the field.
 
 ## Rules
 

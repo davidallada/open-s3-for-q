@@ -24,6 +24,63 @@ behavior.
   run says nothing is served yet. Spaces shows its buckets' state, panels carry icons, and the
   version is at the foot of the navigation.
 
+### Fixed
+
+- A state folder that is a link to another folder is backed up. The backups of one were empty, were
+  reported as written, and replaced the older ones. A backup that would hold no registry now fails.
+- Change backup no longer moves the backup to another folder while the saved one is missing. The
+  form keeps the saved folder, marked "not there now", and saving it is refused until it is back.
+- The server starts when the activity log cannot be shortened or repaired, as on a full volume. It
+  stopped with an error, and served no bucket.
+- A new key that is saved but not in effect yet says so in the New key panel. The panel covered the
+  message, and the key looked fine.
+- A bucket stays served when its folder takes no write and its owner and policy are already right.
+  Both were written again at every start and change, and a refused write closed the bucket.
+- A change made in the console while the server is stopping is applied. It failed, closed every
+  bucket under the transfers still finishing, and left "not served" lines in Activity.
+- An upload, a copy or the end of a multipart upload that is under way when the server stops is
+  stored. The stop waited for it, but it was answered 500 and nothing was stored.
+- A new secret key never starts with "-". The console's commands for `aws` and `mc` failed with
+  such a key, about 1 in 64. If one of yours starts with "-", make a new key.
+- Overview no longer says "All good" while the last backup failed or a space's share is away. It
+  now lists the share under Needs attention.
+- A backup that was written is no longer shown as "Failed" when only the clean-up of older ones
+  after it failed. Backup and Overview say what happened.
+- A second server started on the same state folder exits at once. It deleted the unfinished uploads
+  of the one running before it noticed that the port was taken, and those uploads failed.
+- The hourly clean-up of abandoned multipart uploads aborts all of them. It stopped after the
+  first 1,000 in a bucket until the next hour.
+- The parts of an upload whose abort was cut off by a kill are deleted at the next start. They
+  stayed on disk for good.
+- A bucket cannot get a name in the form of an IP address, such as `192.168.1.10`, any more. The
+  console accepted it, but every S3 request to the bucket was refused.
+- A `registry.json` written by hand whose keys lack `access_key`, or have one that differs from
+  the ID they are listed under, stops the start, with a message. The file was accepted, and the
+  next change saved only one of those that lack it.
+- Requests signed with a user's key no longer wait while a change in the console is written to disk.
+- A bucket whose link in the state folder was deleted by hand is served again after 30 seconds. It
+  stayed closed until a restart.
+- An upload that is under way while its bucket is closed and opened again is stored. The repair at
+  the opening deleted its temporary file, and the client got an error.
+- The server refuses a word on its command line that is no flag. Every flag after one was ignored,
+  so `-tls-cert` behind it left S3 on plain HTTP. `-h` prints the flags and exits with 0, and a
+  wrong flag is reported once. The app's own start is not affected.
+- A stop closes the plain HTTP port together with the HTTPS one. The plain port took new requests
+  until the transfers on the other had ended, and the stop could take 20 seconds in place of 10.
+- `/healthz` and `/readyz` answer 503 until the S3 ports are open. They said "ok" before, so a start
+  that was about to fail, on a port already taken for example, could look healthy.
+- A start that cannot write the PID file, as on a full disk, stops the server it started. The server
+  went on running, and no stop found it.
+- A start gives up after 60 seconds by the clock when the server takes connections and does not
+  answer; it could take over two minutes. The package now gives a start 100 seconds, which covers
+  the wait and the stop after it.
+- The service's start fails when another server already answers on the console's port. App Center
+  showed the app as running while the new server had ended.
+- A start at boot and one from App Center wait for each other. The script runs under two names
+  there, and a run under one took away the lock of the other.
+- The package's `THIRD_PARTY_NOTICES` also has the licenses of code that a module copied from another
+  project, which are in a folder below the module's top. Three copyright holders were missing.
+
 ## [0.5.5] - 2026-12-19
 
 ### Changed

@@ -28,6 +28,7 @@ type module struct {
 	Path, Version, Dir string
 	Main               bool
 	Replace            *module
+	packages           []string // folders of its packages that are linked in
 }
 
 func main() {
@@ -53,39 +54,91 @@ func main() {
 // path, without our own module, followed by Go's standard library and runtime
 // (BSD-3, so its license ships with the binary too) from the GOROOT that builds it.
 func buildList(pkg string) ([]module, error) {
-	cmd := exec.Command("go", "list", "-deps", "-json=Module", pkg)
+	cmd := exec.Command("go", "list", "-deps", "-json=Dir,Standard,Module", pkg)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("go list: %w", err)
 	}
-	seen := map[string]module{}
+	seen := map[string]*module{}
+	std := module{Path: "std"}
 	for dec := json.NewDecoder(bytes.NewReader(out)); ; {
-		var p struct{ Module *module }
+		var p struct {
+			Dir      string
+			Standard bool
+			Module   *module
+		}
 		if err := dec.Decode(&p); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
 			return nil, err
 		}
-		if m := p.Module; m != nil && !m.Main {
+		if p.Standard {
+			std.packages = append(std.packages, p.Dir)
+		} else if m := p.Module; m != nil && !m.Main {
 			if m.Replace != nil {
 				m = m.Replace
 			}
-			seen[m.Path] = *m
+			if seen[m.Path] == nil {
+				seen[m.Path] = m
+			}
+			seen[m.Path].packages = append(seen[m.Path].packages, p.Dir)
 		}
 	}
-	mods := slices.SortedFunc(maps.Values(seen), func(a, b module) int { return strings.Compare(a.Path, b.Path) })
+	var mods []module
+	for _, path := range slices.Sorted(maps.Keys(seen)) {
+		mods = append(mods, *seen[path])
+	}
 	env, err := exec.Command("go", "env", "GOROOT", "GOVERSION").Output()
 	if err != nil {
 		return nil, fmt.Errorf("go env: %w", err)
 	}
-	goroot, version, _ := strings.Cut(strings.TrimSpace(string(env)), "\n")
-	return append(mods, module{Path: "std", Version: version, Dir: goroot}), nil
+	std.Dir, std.Version, _ = strings.Cut(strings.TrimSpace(string(env)), "\n")
+	return append(mods, std), nil
 }
 
-// write writes each module's path, version, source and the files at the root
-// of its directory whose names start with LICENSE, LICENCE or COPYING, then
-// NOTICE and PATENTS, in any case; then each other part's title and license.
+// notices returns the paths in m's directory of the files whose names start with LICENSE,
+// LICENCE or COPYING, then NOTICE and PATENTS, in any case. It looks at the root, which must
+// have a license, and in each folder from there to a linked package: code copied in from
+// another project has its own license there.
+func (m module) notices() ([]string, error) {
+	dirs := map[string]bool{".": true}
+	for _, pkg := range m.packages {
+		dir, err := filepath.Rel(m.Dir, pkg)
+		if err != nil || !filepath.IsLocal(dir) {
+			return nil, fmt.Errorf("package folder %s is not in %s", pkg, m.Dir)
+		}
+		for ; dir != "."; dir = filepath.Dir(dir) {
+			dirs[dir] = true
+		}
+	}
+	var files []string
+	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
+		entries, err := os.ReadDir(filepath.Join(m.Dir, dir))
+		if err != nil {
+			return nil, err
+		}
+		var licenses, notices []string
+		for _, e := range entries {
+			name := strings.ToLower(e.Name())
+			switch {
+			case !e.Type().IsRegular():
+			case strings.HasPrefix(name, "license"), strings.HasPrefix(name, "licence"), strings.HasPrefix(name, "copying"):
+				licenses = append(licenses, filepath.Join(dir, e.Name()))
+			case strings.HasPrefix(name, "notice"), strings.HasPrefix(name, "patents"):
+				notices = append(notices, filepath.Join(dir, e.Name()))
+			}
+		}
+		if dir == "." && len(licenses) == 0 {
+			return nil, fmt.Errorf("no license file in %s", m.Dir)
+		}
+		files = append(append(files, licenses...), notices...)
+	}
+	return files, nil
+}
+
+// write writes each module's path, version, source, licenses and notices, then
+// each other part's title and license.
 func write(w io.Writer, mods []module, others []other) error {
 	var b bytes.Buffer
 	b.WriteString("Third-party software in Open S3 for Q\n\n" +
@@ -100,26 +153,12 @@ func write(w io.Writer, mods []module, others []other) error {
 		}
 	}
 	for _, m := range mods {
-		entries, err := os.ReadDir(m.Dir)
+		files, err := m.notices()
 		if err != nil {
 			return fmt.Errorf("module %s %s: %w", m.Path, m.Version, err)
 		}
-		var licenses, notices []string
-		for _, e := range entries {
-			name := strings.ToLower(e.Name())
-			switch {
-			case !e.Type().IsRegular():
-			case strings.HasPrefix(name, "license"), strings.HasPrefix(name, "licence"), strings.HasPrefix(name, "copying"):
-				licenses = append(licenses, e.Name())
-			case strings.HasPrefix(name, "notice"), strings.HasPrefix(name, "patents"):
-				notices = append(notices, e.Name())
-			}
-		}
-		if len(licenses) == 0 {
-			return fmt.Errorf("module %s %s has no license file in %s", m.Path, m.Version, m.Dir)
-		}
 		fmt.Fprintf(&b, "\n%s\n%s %s\nSource: https://pkg.go.dev/%s@%s\n", rule, m.Path, m.Version, m.Path, m.Version)
-		for _, name := range append(licenses, notices...) {
+		for _, name := range files {
 			text, err := os.ReadFile(filepath.Join(m.Dir, name))
 			if err != nil {
 				return err

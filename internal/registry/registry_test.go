@@ -1,13 +1,19 @@
 package registry
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/versity/versitygw/s3api/utils"
 )
 
 // mustOpen opens the registry at path and fails the test if it cannot.
@@ -146,6 +152,32 @@ func TestBucketNameDots(t *testing.T) {
 	}
 	if err := CheckBucketName("a..b"); err == nil || !strings.Contains(err.Error(), "single dots") {
 		t.Errorf("CheckBucketName(a..b) = %v, want a refusal that names single dots", err)
+	}
+}
+
+// A name that versitygw refuses in every request is refused here too, and only that form of dots
+// and digits.
+func TestBucketNameLikeAnAddress(t *testing.T) {
+	for _, name := range []string{"192.168.1.10", "999.999.999.999", "1.2.3", "1.2.3.4.5", "1.2.3.1234", "v1.2.3.4"} {
+		if got, want := CheckBucketName(name) == nil, utils.IsValidBucketName(name); got != want {
+			t.Errorf("CheckBucketName(%s) accepts it: %v; versitygw: %v", name, got, want)
+		}
+	}
+}
+
+// A bucket saved before its name was refused does not stop the start, and can be removed.
+func TestOpenFileWithABucketNamedLikeAnAddress(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	old := `{"keys": {}, "spaces": [{"name": "ssd", "path": "/share/ssd", "users": []}], "buckets": [{"name": "192.168.1.10", "space": "ssd", "dir": "a"}]}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := mustOpen(t, path)
+	if err := r.AddBucket(Bucket{Name: "other", Space: "ssd", Dir: "b"}); err != nil {
+		t.Errorf("a bucket beside it: %v", err)
+	}
+	if err := r.RemoveBucket("192.168.1.10"); err != nil {
+		t.Errorf("removing it: %v", err)
 	}
 }
 
@@ -529,6 +561,24 @@ func TestKeyFromAFileOfAListHasFullAccess(t *testing.T) {
 	}
 }
 
+// The file is written by access key ID, so keys that a file made by hand gives none, or another one
+// than their name, would be lost at the next save.
+func TestOpenRejectsAKeyWithoutItsID(t *testing.T) {
+	for name, keys := range map[string]string{
+		"no access_key":           `{"AK1": {"secret_key": "s", "user": "alice"}, "AK2": {"secret_key": "s", "user": "bob"}}`,
+		"another key's":           `{"AK1": {"access_key": "AK1", "user": "alice"}, "AK2": {"access_key": "AK1", "user": "bob"}}`,
+		"no access_key in a list": `[{"secret_key": "s", "user": "alice"}, {"secret_key": "s", "user": "bob"}]`,
+	} {
+		path := filepath.Join(t.TempDir(), "registry.json")
+		if err := os.WriteFile(path, []byte(`{"keys": `+keys+`, "spaces": [], "buckets": []}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Open(path); err == nil || !strings.Contains(err.Error(), "access_key") {
+			t.Errorf("Open of a file with %s: err = %v, want one that names access_key", name, err)
+		}
+	}
+}
+
 // A server of 0.4.0 reads keys as a list. The file keeps them in an object, which it cannot read,
 // so after a downgrade it stops instead of giving a limited key full access.
 func TestFileKeepsKeysWhereAListReaderFails(t *testing.T) {
@@ -575,4 +625,141 @@ func FuzzParse(f *testing.F) {
 			t.Fatalf("round trip of %q changed the file:\n%s\nthen:\n%s\n(%v)", data, first, second, err)
 		}
 	})
+}
+
+// The keys keep their order over a restart: the bucket policies list them in it, and one that
+// reads differently is written again. Keys made within one second have the same creation time.
+func TestKeysKeepTheirOrderAfterARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	r, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 8 {
+		if _, err := r.CreateKey("alice", "", FullAccess); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(r *Registry) (list []string) {
+		for _, k := range r.State().Keys {
+			list = append(list, k.AccessKey)
+		}
+		return list
+	}
+	if got, want := ids(again), ids(r); !slices.Equal(got, want) {
+		t.Errorf("keys after a restart are %q, want %q", got, want)
+	}
+}
+
+// repeated is a random source that gives each of its bytes for one whole read, then zeros.
+type repeated []byte
+
+func (b *repeated) Read(p []byte) (int, error) {
+	var v byte
+	if len(*b) > 0 {
+		v, *b = (*b)[0], (*b)[1:]
+	}
+	for i := range p {
+		p[i] = v
+	}
+	return len(p), nil
+}
+
+// aws and mc read a secret that starts with "-" as an option in the commands the console offers.
+func TestASecretDoesNotStartWithADash(t *testing.T) {
+	r := mustOpen(t, filepath.Join(t.TempDir(), "registry.json"))
+	source := rand.Reader
+	t.Cleanup(func() { rand.Reader = source })
+	rand.Reader = &repeated{0xfb, 0xfb} // 0xfb starts with the six bits of "-"
+	k, err := r.CreateKey("alice", "", FullAccess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(k.SecretKey, "-") {
+		t.Error(`the new secret starts with "-"`)
+	}
+	if keys := r.State().Keys; len(keys) != 1 {
+		t.Errorf("%d keys are saved; want 1", len(keys))
+	}
+}
+
+// While a change is being written to disk, lookups are answered from the state before it, the
+// change has not returned, and a second change waits. Both are kept.
+func TestLookupsDoNotWaitForASave(t *testing.T) {
+	r := accessRegistry(t)
+	key := aliceKey(t, r, FullAccess)
+
+	save := saveFile
+	t.Cleanup(func() { saveFile = save })
+	saving, release := make(chan struct{}), make(chan struct{})
+	saveFile = func(path string, data []byte) error {
+		saving <- struct{}{}
+		<-release
+		return save(path, data)
+	}
+
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() { first <- r.SetKeyOff(key.AccessKey, true) }()
+	<-saving
+	go func() { second <- r.RemoveBucket("bucket-b") }()
+
+	off := make(chan bool, 1)
+	go func() {
+		k, _ := r.Key(key.AccessKey)
+		off <- k.Off
+	}()
+	select {
+	case off := <-off:
+		if off {
+			t.Error("the key is off before that is saved")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a lookup waits for the save")
+	}
+	select {
+	case err := <-first:
+		t.Fatalf("the change returned %v before it was saved", err)
+	case <-saving:
+		t.Fatal("a second change is being saved beside the first, and does not hold it")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	release <- struct{}{}
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+	<-saving
+	release <- struct{}{}
+	if err := <-second; err != nil {
+		t.Fatal(err)
+	}
+	for name, st := range map[string]State{"memory": r.State(), "the file": mustOpen(t, r.path).State()} {
+		if !st.Keys[0].Off || len(st.Buckets) != 1 {
+			t.Errorf("after both changes %s has the key off: %v, and %d buckets; want true and 1", name, st.Keys[0].Off, len(st.Buckets))
+		}
+	}
+}
+
+// Changes made at once are all kept, in memory and in the file, with lookups going on beside them.
+func TestChangesAtOnceAreAllKept(t *testing.T) {
+	r := accessRegistry(t)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			k, err := r.CreateKey("alice", "", FullAccess)
+			if err != nil {
+				t.Error(err)
+			} else if _, ok := r.Key(k.AccessKey); !ok {
+				t.Error("a key is not found once CreateKey has returned")
+			}
+		})
+	}
+	wg.Wait()
+	if inMemory, inFile := len(r.State().Keys), len(mustOpen(t, r.path).State().Keys); inMemory != 20 || inFile != 20 {
+		t.Errorf("after 20 keys made at once there are %d in memory and %d in the file", inMemory, inFile)
+	}
 }

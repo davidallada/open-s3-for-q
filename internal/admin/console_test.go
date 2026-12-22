@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -11,9 +12,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/davidallada/open-s3-for-q/internal/activity"
 	"github.com/davidallada/open-s3-for-q/internal/platform"
 	"github.com/davidallada/open-s3-for-q/internal/registry"
 )
@@ -156,5 +159,154 @@ func TestConsoleFormOverTheCapIsTooLarge(t *testing.T) {
 	rec := call(t, h, "POST", "/users", form, strings.NewReader("name="+strings.Repeat("x", 1<<20)))
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("POST /users with a form over 1 MiB = %d, want %d", rec.Code, http.StatusRequestEntityTooLarge)
+	}
+}
+
+// backupForm is a server with a backup into folder, below the share Vault, beside the share Apps.
+func backupForm(t *testing.T, folder string) (http.Handler, *registry.Registry, *activity.Log, *platform.Fake, string) {
+	t.Helper()
+	root := t.TempDir()
+	apps, vault := filepath.Join(root, "Apps"), filepath.Join(root, "Vault")
+	for _, dir := range []string{apps, filepath.Join(vault, folder)} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nas := &platform.Fake{AdminSessions: []string{adminSID}, ShareList: []platform.Share{{Name: "Apps", Path: apps}, {Name: "Vault", Path: vault}}}
+	h, reg, history := testServerOn(t, nas, t.TempDir(), func() error { return nil })
+	if err := reg.SetBackup(registry.Backup{Folder: filepath.Join(vault, folder), Password: "a test passphrase", Keep: 30}); err != nil {
+		t.Fatal(err)
+	}
+	return h, reg, history, nas, vault
+}
+
+// folderField is the Folder field of the backup form in body: its options, and the error under it.
+func folderField(t *testing.T, body string) (options []string, refusal string) {
+	t.Helper()
+	_, field, ok := strings.Cut(body, `for="folder">Folder</label>`)
+	field, _, ok2 := strings.Cut(field, `for="keep"`)
+	if !ok || !ok2 {
+		t.Fatalf("no Folder field in:\n%s", body)
+	}
+	options = regexp.MustCompile(`<option[^>]*>[^<]*</option>`).FindAllString(field, -1)
+	if m := regexp.MustCompile(`role="alert">([^<]*)<`).FindStringSubmatch(field); m != nil {
+		refusal = html.UnescapeString(m[1])
+	}
+	return options, refusal
+}
+
+func saveBackup(t *testing.T, h http.Handler, folder string) *httptest.ResponseRecorder {
+	t.Helper()
+	return call(t, h, "POST", "/backup", form, strings.NewReader(url.Values{"set": {"1"}, "folder": {folder}, "keep": {"60"}}.Encode()))
+}
+
+// The saved folder is in the list and selected even when it cannot take a backup now: with nothing
+// selected the browser sends the first folder, and the backup moves there unseen. Saving with it
+// still selected changes nothing; another folder can be picked.
+func TestConsoleChangeBackupWhileItsFolderIsMissing(t *testing.T) {
+	for name, tc := range map[string]struct {
+		gone    func(t *testing.T, reg *registry.Registry, nas *platform.Fake, vault string)
+		value   func(vault string) string // of the saved folder's option
+		refusal string
+	}{
+		"the NAS has no such share": {
+			gone: func(_ *testing.T, _ *registry.Registry, nas *platform.Fake, _ string) {
+				nas.ShareList = nas.ShareList[:1]
+			},
+			value:   func(vault string) string { return filepath.Join(vault, "bk") },
+			refusal: "is not there now: the NAS has no share that holds it.",
+		},
+		"the share cannot be read": {
+			gone: func(t *testing.T, _ *registry.Registry, _ *platform.Fake, vault string) {
+				if os.Geteuid() == 0 {
+					t.Skip("root reads a folder whatever its mode")
+				}
+				// Search but not read: the folder in it is still found, the share cannot be listed.
+				if err := os.Chmod(vault, 0o100); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod(vault, 0o700) })
+			},
+			refusal: "is not there now: its share cannot be read:",
+		},
+		"the folder was renamed": {
+			gone: func(t *testing.T, _ *registry.Registry, _ *platform.Fake, vault string) {
+				if err := os.Rename(filepath.Join(vault, "bk"), filepath.Join(vault, "old")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			refusal: "does not exist.",
+		},
+		"a bucket is on the folder": {
+			gone: func(t *testing.T, reg *registry.Registry, _ *platform.Fake, vault string) {
+				if err := reg.AddSpace(registry.Space{Name: "v", Path: vault}); err != nil {
+					t.Fatal(err)
+				}
+				if err := reg.AddBucket(registry.Bucket{Name: "bkt", Space: "v", Dir: "bk"}); err != nil {
+					t.Fatal(err)
+				}
+			},
+			refusal: "is in the folder of the bucket bkt",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, reg, history, nas, vault := backupForm(t, "bk")
+			value := "Vault/bk"
+			if tc.value != nil {
+				value = tc.value(vault)
+			}
+			saved := *reg.State().Backup
+			tc.gone(t, reg, nas, vault)
+			want := `<option value="` + value + `" selected>` + value + ` (not there now)</option>`
+
+			options, _ := folderField(t, call(t, h, "GET", "/backup?set=1", "", nil).Body.String())
+			if !slices.Contains(options, want) || strings.Count(strings.Join(options, ""), " selected>") != 1 {
+				t.Errorf("Change backup offers %q, want %q as the one selected", options, want)
+			}
+
+			rec := saveBackup(t, h, value)
+			options, refusal := folderField(t, rec.Body.String())
+			if rec.Code != http.StatusBadRequest || !strings.Contains(refusal, tc.refusal) {
+				t.Errorf("Save backup = %d, under Folder %q; want 400 and %q", rec.Code, refusal, tc.refusal)
+			}
+			if !slices.Contains(options, want) {
+				t.Errorf("the refused form offers %q, want %q", options, want)
+			}
+			if got := *reg.State().Backup; got != saved || len(history.List()) != 0 {
+				t.Errorf("after the refusal the backup is into %s keeping %d, %d Activity entries; want no change", got.Folder, got.Keep, len(history.List()))
+			}
+
+			if rec := saveBackup(t, h, "Apps"); rec.Code != http.StatusSeeOther || reg.State().Backup.Folder == saved.Folder {
+				t.Errorf("Save backup into Apps = %d, backup into %s; want 303 and the move", rec.Code, reg.State().Backup.Folder)
+			}
+		})
+	}
+}
+
+// A saved folder below a share's top is not among those offered, and is still the one selected.
+func TestConsoleChangeBackupBelowASharesTop(t *testing.T) {
+	h, reg, _, _, _ := backupForm(t, "a/b")
+	saved := reg.State().Backup.Folder
+	options, _ := folderField(t, call(t, h, "GET", "/backup?set=1", "", nil).Body.String())
+	if want := `<option value="Vault/a/b" selected>Vault/a/b</option>`; !slices.Contains(options, want) {
+		t.Errorf("Change backup offers %q, want %q", options, want)
+	}
+	if rec := saveBackup(t, h, "Vault/a/b"); rec.Code != http.StatusSeeOther || reg.State().Backup.Folder != saved || reg.State().Backup.Keep != 60 {
+		t.Errorf("Save backup = %d, backup into %s keeping %d; want 303, %s and 60", rec.Code, reg.State().Backup.Folder, reg.State().Backup.Keep, saved)
+	}
+}
+
+// A share that goes away while the form is open: the refused form keeps the folder that was picked.
+func TestConsoleChangeBackupShareGoneWhileTheFormIsOpen(t *testing.T) {
+	h, reg, _, nas, _ := backupForm(t, "bk")
+	saved := *reg.State().Backup
+	nas.ShareList = nas.ShareList[:1]
+	rec := saveBackup(t, h, "Vault/bk")
+	options, refusal := folderField(t, rec.Body.String())
+	if want := "The folder Vault/bk is not there now: the NAS has no share that holds it. Pick another folder, or bring its share back."; rec.Code != http.StatusBadRequest || refusal != want {
+		t.Errorf("Save backup = %d, under Folder %q; want 400 and %q", rec.Code, refusal, want)
+	}
+	if want := `<option value="Vault/bk" selected>Vault/bk (not there now)</option>`; !slices.Contains(options, want) || *reg.State().Backup != saved {
+		t.Errorf("the refused form offers %q, want %q and the backup unchanged", options, want)
 	}
 }

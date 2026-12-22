@@ -192,6 +192,7 @@
     <p class="banner warn">{{template "sym" "warning"}}<span>Save the secret now. Later it can be shown again from the user's panel, and each time Activity records it.</span></p></div></div>
   {{- end}}
   <div class="dlg-b">
+    {{template "ferr" $}}
     <div><div class="flabel">Access key</div><div class="row">{{template "copy" (dict "id" "access-key" "value" .AccessKey)}}</div></div>
     <div><div class="flabel">Secret key</div><div class="row">{{template "copy" (dict "id" "secret-key" "value" .SecretKey)}}</div></div>
     {{- if not $e}}

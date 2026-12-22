@@ -202,6 +202,48 @@ func TestFailedBackupLeavesNoFile(t *testing.T) {
 	}
 }
 
+// A state directory that is a link, as after a move to another volume, is backed up like the
+// directory it leads to. WalkDir does not follow a link it starts at.
+func TestBackupFollowsALinkToTheStateDirectory(t *testing.T) {
+	stateDir, b := setup(t)
+	link := filepath.Join(t.TempDir(), "state")
+	if err := os.Symlink(stateDir, link); err != nil {
+		t.Fatal(err)
+	}
+	name, err := Write(link, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := open(t, filepath.Join(b.Folder, name), password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"registry.json", "root-key.env", "tls/", "tls/cert.pem", "tls/key.pem"}
+	if list := slices.Sorted(maps.Keys(got)); !slices.Equal(list, want) {
+		t.Errorf("backup holds %q, want %q", list, want)
+	}
+}
+
+// A backup without the registry restores nothing, so it is not written, and no older one is
+// deleted to make room for it.
+func TestBackupWithoutTheRegistryFails(t *testing.T) {
+	stateDir, b := setup(t)
+	b.Keep = 1
+	old := "open-s3-for-q-state-20260101T000000Z.tar.age"
+	if err := os.WriteFile(filepath.Join(b.Folder, old), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(stateDir, "registry.json")); err != nil {
+		t.Fatal(err)
+	}
+	if name, err := Write(stateDir, b); err == nil || name != "" {
+		t.Errorf("Write = %q, %v; want no name and an error", name, err)
+	}
+	if got, want := names(t, b.Folder), []string{old}; !slices.Equal(got, want) {
+		t.Errorf("folder holds %q, want %q", got, want)
+	}
+}
+
 // The service writes as root in a share's folder, where a NAS user can plant a link at the
 // next temp file's name: the backup must not write through it.
 func TestBackupDoesNotWriteThroughALinkAtItsTempName(t *testing.T) {

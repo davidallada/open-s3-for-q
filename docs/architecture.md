@@ -77,13 +77,18 @@ QPKG. We do not write or patch the S3 protocol or the file backend ([decision 3]
   the object does not exist (upstream issue #2542). Before a
   bucket is served (at start, and when a closed bucket opens again, §8), we rename every
   `*.inprogress` directory under each bucket's `.sgwtmp` back to `<uploadId>` and delete orphaned
-  temp files there. Tested by hand on the NAS: the retried Complete then produces the correct object. Remove this when upstream fixes the issue. Two rules keep the
-  recovery itself safe (both found by review, both tested):
+  temp files there. Tested by hand on the NAS: the retried Complete then produces the correct object. Remove this when upstream fixes the issue.
+  A kill during AbortMultipartUpload leaves `<uploadId>.aborting`, which versitygw hides and never
+  deletes; we delete it at the same moment. Three rules keep the
+  recovery itself safe (all tested):
   - If the object is already there and carries this upload's ID, the kill came after the object
     was published. The directory is then removed, not restored: restored, a late retry would write
     the old bytes over a newer object.
   - Recovery deletes as root in folders users can write to, so below the bucket's own link it
     follows no symlink.
+  - A bucket can close and open again while a request that began before still runs. While any write
+    to the bucket is under way its temp files stay, as does the upload a running Complete holds
+    (`registeredBucketsOnly` in `internal/gateway/buckets.go` counts them).
 - **Abandoned uploads are aborted (S2).** Once an hour a loop in our binary lists each served
   bucket's multipart uploads through the backend (`ListMultipartUploads`) and calls
   `AbortMultipartUpload` for each one that no part has reached for `-abort-uploads-after`, 24 h by
@@ -195,10 +200,11 @@ uid and primary gid. An unknown key, or a user that no longer resolves, is refus
     the scope and the policy say (`isBucketListed` in `backend/posix/posix.go`, v1.11.0; found by
     the tests).
   - The actions of each level are `readActions` and `writeActions` in `internal/gateway/buckets.go`.
-  - The policy lives in the xattr `user.policy` on the bucket's real folder. It is derived state: we
-    rewrite it at start (§5). Because it outlives us on the folder, a bucket whose owner or policy
-    cannot be written is closed (its link removed) and the change reported as failed; otherwise the
-    folder would come back with the access an earlier run gave it.
+  - The policy lives in the xattr `user.policy` on the bucket's real folder. It is derived state: at
+    start and after each change (§5) we read the owner and the policy, and write each one that is
+    not byte for byte the wanted one or cannot be read. Because they outlive us on the folder, a
+    bucket whose owner or policy is not the wanted one and cannot be written is closed (its link
+    removed) and the change reported as failed; otherwise the folder would come back with the access an earlier run gave it.
 - **Key store:** access keys and secrets live in the registry file, mode `0600`, owner root. SigV4
   needs the raw secret, so it cannot be hashed. We do not encrypt it with a key stored next to it,
   which would add code and no protection. Secrets are never logged. A NAS administrator sees one at
@@ -252,12 +258,16 @@ Decided with it:
 One JSON file in the QPKG's data directory, written by rename, mode `0600`: spaces, buckets,
 access keys, settings. It holds a few dozen records, read into memory at start. The
 bucket symlink directory and the generated bucket policies are derived from it and rebuilt at start.
+One server at a time runs on the directory: it holds a lock (`flock`) on it from before the first
+read until it ends, and a second one exits. The start repairs what a kill left in the buckets (§2),
+which would break the uploads of a server still running.
 Beside it in the same directory:
 
 - `last-used.json`: when each access key was last used, to the minute, written at most once a
   minute and at shutdown. It is apart so that S3 traffic never rewrites the file with the secrets.
 - `activity.jsonl`: the console's activity log, one JSON line per change or per bucket that stops
-  or starts being served; at start, more than 2,000 entries are cut to the newest 1,000.
+  or starts being served; at start, more than 2,000 entries are cut to the newest 1,000. When that
+  write fails, as on a full volume, it is logged and the server starts.
 
 ### Backup
 
@@ -267,7 +277,9 @@ password is a secret like the keys': the API's state and the pages leave it out.
 
 - **What:** a tar of every file and folder of the state directory, owned by root with their modes,
   without the bucket links (`buckets/`), temp files and links, encrypted with
-  [age](https://age-encryption.org) and the password (scrypt, age's default work factor).
+  [age](https://age-encryption.org) and the password (scrypt, age's default work factor). A state
+  directory that is itself a link is followed. A backup that would hold no `registry.json` fails:
+  no file is written and no older one is deleted.
 - **When:** at start, after every change saved in the console, and every 24 hours. One that wrote
   no file, as when the share is not mounted yet, is tried again every 30 seconds.
 - **Where:** `<folder>/open-s3-for-q-state-<UTC 20060102T150405Z>.tar.age`, written as a hidden temp
@@ -330,7 +342,7 @@ the NAS.
   the browser's session cookie reaches the server through the proxy, and the page works in the
   QTS desktop window.
 - Every change is saved to the registry first and then applied to the running gateway: the bucket
-  links and each bucket's owner and policy are rebuilt from the whole state, the same code that runs
+  links and each bucket's owner and policy are brought in line with the whole state, the same code that runs
   at start. Nothing needs a restart.
 - There is no separate list of "users enabled for S3". A user is enabled by being on a space's
   access list and having a key.
@@ -342,13 +354,13 @@ the NAS.
 
 ## 8. Observability (R14, S1)
 
-`/healthz` (process is up) and `/readyz` (200 when the served buckets are the registry's; 503 with
+`/healthz` (S3 is served) and `/readyz` (200 when the served buckets are the registry's; 503 with
 one line per closed bucket and why, and per removed or moved bucket still served from its old folder)
-on the admin listener, without login.
+on the admin listener, without login. Both are 503 until the S3 ports are open.
 
 A bucket is closed, and the others still served, when its folder is away (share not mounted yet at
-boot, or locked), when what a kill left in it cannot be repaired, or when its owner or policy
-cannot be written. Closed buckets, and a removed or moved bucket whose link could not be removed,
+boot, or locked), when what a kill left in it cannot be repaired, or when its owner or policy is
+not the wanted one and cannot be written. Closed buckets, and a removed or moved bucket whose link could not be removed,
 are tried again every 30 seconds; the repair of §2 runs before a
 bucket is linked, at start and at every reopening.
 
@@ -366,7 +378,8 @@ machine.
 S1 metrics are on a third listener, plain HTTP, that serves only `GET /metrics` in Prometheus's
 text format, with no login (it holds no secret). It is off unless `-metrics-listen <host:port>` is
 set; the package sets `:7072`, so Prometheus reaches it over the network. The console's Overview
-shows the address, at the NAS's own address like the S3 ones. The numbers come from one fiber middleware
+shows the address: at the host the flag names, or at the NAS's own address, like the S3 ones, when
+it names none. The numbers come from one fiber middleware
 (`internal/metrics`) that the S3 server runs before its routes (`embedgw.Config.S3Options`,
 `s3api.WithMiddleware`). That middleware cannot see the S3 action: versitygw 1.11.0 hands the
 action only to a `metrics.Manager`, which embedgw builds itself from StatsD settings
@@ -398,9 +411,9 @@ none for HEAD. The Go runtime's and the process's own metrics (`go_*`, `process_
   listener's `/healthz` answers.
 - State (registry, root key, certificate, activity) lives in `.open-s3-for-q` beside `.qpkg` on the
   install volume, in no share. The service script makes it at every start, not the install hook
-  (`qpkg/shared/open-s3-for-q.sh:15-19`, `:57`). Upgrades and uninstall keep it: uninstall deletes
+  (`qpkg/shared/open-s3-for-q.sh:16-20`, `:62`). Upgrades and uninstall keep it: uninstall deletes
   the package directory, with the logs, and never the state, a share or its contents; its event says
-  where the state is and how to delete it (`:188-191`). The Backup page shows its path (§5).
+  where the state is and how to delete it (`:209-212`). The Backup page shows its path (§5).
 - Ports are flags. The package uses `:7070` (S3, HTTPS), `:7074` (S3, plain HTTP),
   `127.0.0.1:7071` (admin) and `:7072` (metrics); change them in `qpkg/shared/open-s3-for-q.sh`.
 - S3 on `:7070` is HTTPS only (S3 in the requirements). At a start where neither
@@ -424,7 +437,8 @@ none for HEAD. The Go runtime's and the process's own metrics (`go_*`, `process_
   constructor and the options `RunVersityGW` builds from our config, on the same backend, IAM and
   metrics middleware. Each server sees whether its own connection is TLS, so SSE-C's TLS
   requirement and `aws:SecureTransport` stay right on both ports, which a proxy between them
-  would break. The plain server stops before `RunVersityGW` closes the backend.
+  would break. A stop ends both servers at once, each with 10 s for its transfers, and the plain
+  one has stopped before `RunVersityGW` closes the backend.
 - Both servers keep connections alive (`KeepAlive`, `s3api.WithKeepAlive`). versitygw leaves it
   off by default, which answers every request with `Connection: close`, so each request paid a
   new TCP and TLS handshake.
