@@ -11,7 +11,11 @@ func moduleDir(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, text := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -41,6 +45,38 @@ func TestWriteGivesEveryLicenseAndNotice(t *testing.T) {
 	}
 }
 
+func TestWriteGivesTheLicensesInFoldersOfLinkedPackages(t *testing.T) {
+	dir := moduleDir(t, map[string]string{
+		"LICENSE": "Module license\n", "copied/LICENSE": "Copied license\n", "copied/PATENTS": "Copied patents\n",
+		"copied/deep/code.go": "", "unused/LICENSE": "Unused license\n",
+	})
+	var out strings.Builder
+	mods := []module{{Path: "example.com/a", Version: "v1.0.0", Dir: dir, packages: []string{dir, filepath.Join(dir, "copied", "deep")}}}
+	if err := write(&out, mods, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := "\n---- LICENSE ----\n\nModule license\n" +
+		"\n---- copied/LICENSE ----\n\nCopied license\n\n---- copied/PATENTS ----\n\nCopied patents\n"
+	if !strings.HasSuffix(out.String(), want) {
+		t.Errorf("output does not end with %q:\n%s", want, out.String())
+	}
+}
+
+// fasthttp's reuseport package has another copyright holder than fasthttp.
+func TestTheServersNoticesHoldALicenseBelowAModulesRoot(t *testing.T) {
+	mods, err := buildList("../../cmd/open-s3-for-q")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := write(&out, mods, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := "\n---- reuseport/LICENSE ----\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("output lacks %q", want)
+	}
+}
+
 func TestWriteFailsForAModuleWithoutLicense(t *testing.T) {
 	mods := []module{
 		{Path: "example.com/a", Version: "v1.0.0", Dir: moduleDir(t, map[string]string{"LICENSE": "A license\n"})},
@@ -48,7 +84,7 @@ func TestWriteFailsForAModuleWithoutLicense(t *testing.T) {
 	}
 	var out strings.Builder
 	err := write(&out, mods, nil)
-	if err == nil || !strings.Contains(err.Error(), "example.com/nolicense v1.0.0 has no license file") {
+	if err == nil || !strings.Contains(err.Error(), "example.com/nolicense v1.0.0: no license file") {
 		t.Fatalf("write = %v, want the module without a license named", err)
 	}
 	if out.Len() != 0 {

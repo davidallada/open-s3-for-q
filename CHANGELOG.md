@@ -56,6 +56,8 @@ behavior.
   showed the app as running while the new server had ended.
 - A start at boot and one from App Center wait for each other. The script runs under two names
   there, and a run under one took away the lock of the other.
+- The package's `THIRD_PARTY_NOTICES` also has the licenses of code that a module copied from another
+  project, which are in a folder below the module's top. Three copyright holders were missing.
 
 ## [0.5.5] - 2026-12-19
 
