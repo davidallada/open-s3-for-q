@@ -75,8 +75,7 @@ func setAccess(ctx context.Context, be backend.Backend, s registry.State, b regi
 func hasPolicy(ctx context.Context, be backend.Backend, bucket string, want []byte) bool {
 	stored, err := be.GetBucketPolicy(ctx, bucket)
 	if want == nil {
-		e, ok := errors.AsType[s3err.S3Error](err)
-		return ok && e.BaseError().Code == s3err.GetAPIError(s3err.ErrNoSuchBucketPolicy).BaseError().Code
+		return errors.Is(err, s3err.GetAPIError(s3err.ErrNoSuchBucketPolicy))
 	}
 	return err == nil && bytes.Equal(stored, want)
 }

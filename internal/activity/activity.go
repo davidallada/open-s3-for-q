@@ -52,18 +52,7 @@ func Open(path string) (*Log, error) {
 			l.entries = append(l.entries, e)
 		}
 	}
-	if len(data) > 0 && data[len(data)-1] != '\n' {
-		// End the cut line, or the next entry would be written onto it and lost with it.
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
-		if err == nil {
-			_, err = f.Write([]byte{'\n'})
-			err = errors.Join(err, f.Close())
-		}
-		if err != nil {
-			l.cut = true // Add ends it then
-			slog.Warn("activity log not ended after a cut line", slog.Any("err", err))
-		}
-	}
+	l.cut = len(data) > 0 && data[len(data)-1] != '\n' // Add ends such a line first
 	if len(l.entries) > trimAbove {
 		l.entries = slices.Clone(l.entries[len(l.entries)-trimTo:])
 		var buf bytes.Buffer

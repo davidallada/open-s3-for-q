@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -159,7 +158,6 @@ func TestRunRejectsBadConfig(t *testing.T) {
 	}{
 		{"no state dir", nil, keys},
 		{"no credentials", []string{"-state-dir", t.TempDir()}, nil},
-		{"unknown flag", []string{"-nope"}, keys},
 		{"a word that is no flag", []string{"-state-dir", t.TempDir(), "-listen", "127.0.0.1:0", "stray", "-tls-cert", "cert.pem"}, keys},
 		{"admin API on an address other machines reach", []string{"-state-dir", t.TempDir(), "-admin-listen", ":7071"}, keys},
 		{"profiling on an address other machines reach", []string{"-state-dir", t.TempDir(), "-pprof-listen", ":7075"}, keys},
@@ -174,33 +172,6 @@ func TestRunRejectsBadConfig(t *testing.T) {
 				t.Fatal("run returned nil, want an error")
 			}
 		})
-	}
-}
-
-// -h prints the flags and is no failure. A flag that is not there gives the flags too, and its error
-// is left to main, which prints what run returns.
-func TestHelpAndUsage(t *testing.T) {
-	for _, arg := range []string{"-h", "-nope"} {
-		stderr, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer stderr.Close()
-		setForTest(t, &os.Stderr, stderr)
-		err = run(t.Context(), []string{arg}, os.Getenv, &platform.Fake{})
-		if isHelp := arg == "-h"; (err == nil) != isHelp {
-			t.Errorf("run with %s = %v", arg, err)
-		}
-		printed, readErr := os.ReadFile(stderr.Name())
-		if readErr != nil {
-			t.Fatal(readErr)
-		}
-		if !strings.Contains(string(printed), "-state-dir") {
-			t.Errorf("%s does not print the flags:\n%s", arg, printed)
-		}
-		if strings.Contains(string(printed), "nope") {
-			t.Errorf("%s: run prints the error itself, and main prints it again:\n%s", arg, printed)
-		}
 	}
 }
 

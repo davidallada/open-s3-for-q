@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -61,7 +60,7 @@ func main() {
 // run serves until ctx is cancelled. Secrets come from the environment so they never appear in argv.
 // The root key is the administrator's; every other access key belongs to a NAS user.
 func run(ctx context.Context, args []string, getenv func(string) string, nas platform.Platform) error {
-	fs := flag.NewFlagSet("open-s3-for-q", flag.ContinueOnError)
+	fs := flag.NewFlagSet("open-s3-for-q", flag.ExitOnError)
 	stateDir := fs.String("state-dir", "", "directory for the app's own state, readable by root only (required)")
 	listen := fs.String("listen", ":7070", "S3 listen address, host:port or :port")
 	adminListen := fs.String("admin-listen", "", "console and admin API listen address, 127.0.0.1:port behind the NAS's web server; empty means neither")
@@ -72,15 +71,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	pprofListen := fs.String("pprof-listen", "", "Go profiling (net/http/pprof) listen address, 127.0.0.1:port; empty means none")
 	// docs/architecture.md section 2 says why a day.
 	abortAfter := fs.Duration("abort-uploads-after", 24*time.Hour, "abort a multipart upload that no part has reached for this long; 0 never aborts")
-	fs.SetOutput(io.Discard) // Parse would print the error that main prints
-	if err := fs.Parse(args); err != nil {
-		fs.SetOutput(os.Stderr)
-		fs.Usage()
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
-	}
+	_ = fs.Parse(args) // exits on -h and on an unknown flag
 	if fs.NArg() > 0 {
 		// Parse stops at the first word that is no flag, so every flag after it would be ignored.
 		return fmt.Errorf("unexpected argument %q: every setting is a flag that starts with \"-\"", fs.Arg(0))
@@ -197,7 +188,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	})
 	every(time.Minute, nil, ids.Save)
 
-	serving := make(chan struct{}) // closed once every S3 port is open
+	var serving atomic.Bool // once every S3 port is open
 	if *adminListen != "" {
 		// The admin API trusts the NAS's session cookie and speaks plain HTTP. On another
 		// address a browser would send that cookie to it in clear.
@@ -210,10 +201,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		okWhen := func(problem func() error) http.HandlerFunc {
 			return func(w http.ResponseWriter, _ *http.Request) {
 				err := errors.New("starting: S3 is not served yet")
-				select {
-				case <-serving:
+				if serving.Load() {
 					err = problem()
-				default:
 				}
 				if err != nil {
 					http.Error(w, err.Error(), http.StatusServiceUnavailable)
@@ -299,7 +288,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 
 	cfg := &embedgw.Config{
 		// The plain HTTP port, if any, is open before RunVersityGW opens this server's.
-		S3Options:      append(s3Options, s3api.WithOnListen(func() { close(serving) })),
+		S3Options:      append(s3Options, s3api.WithOnListen(func() { serving.Store(true) })),
 		RootUserAccess: access,
 		RootUserSecret: secret,
 		Region:         region,
