@@ -398,8 +398,7 @@ func (s *server) console(page string, do func(*http.Request, *view) (url.Values,
 			err = s.fill(r, v)
 		}
 		if err != nil {
-			// Kept: the error a form left there, as newKey does for a key saved but not applied.
-			v.Error, code = strings.TrimPrefix(v.Error+"; "+err.Error(), "; "), status(err)
+			v.Error, code = err.Error(), status(err)
 		}
 		if v.Admin {
 			// The page first, so that a refusal no panel or dialog showed goes to the page banner.
@@ -855,7 +854,7 @@ func (s *server) newKey(r *http.Request, v *view) (url.Values, error) {
 	}
 	// The key is saved, so its secret is shown even when applying the change failed.
 	if err != nil {
-		v.Error = err.Error()
+		v.Err = err.Error()
 	}
 	v.NewKey = &key
 	return nil, nil

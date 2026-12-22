@@ -927,11 +927,11 @@ func TestConsoleNotServedBucket(t *testing.T) {
 // bucket2 served until its folder goes away: the retry's apply then fails.
 func failingRetry(t *testing.T) adminClient {
 	t.Helper()
-	s := newSite(t)
+	s, _ := consoleSite(t)
 	if err := os.Remove(s.addBucket("bucket1")); err != nil {
 		t.Fatal(err)
 	}
-	folder := s.addBucket("bucket2")
+	folder := s.addBucket("bucket2", "alice")
 	browser := s.start().adminClient(t)
 	if err := os.Rename(folder, folder+".away"); err != nil {
 		t.Fatal(err)
@@ -963,6 +963,17 @@ func TestConsoleFailedRetryFromBucketPanelSaysWhy(t *testing.T) {
 	status, body, _ := failingRetry(t).submit("/buckets/retry", url.Values{"edit": {"bucket1"}})
 	if status != http.StatusInternalServerError || !retryErrInPanel.MatchString(body) || strings.Count(body, `role="alert"`) != 1 {
 		t.Errorf("failed Retry in the bucket panel = %d, want 500 and the error once, at the top of the panel:\n%s", status, body)
+	}
+}
+
+// The panel covers the page and its banner, so it has to say itself that the new key is not in effect yet.
+func TestConsoleNewKeySavedButNotInEffectSaysWhy(t *testing.T) {
+	status, body, _ := failingRetry(t).submit("/keys", url.Values{"key": {"alice"}})
+	if status != http.StatusOK || !strings.Contains(body, "New key for alice") {
+		t.Fatalf("Create key = %d, want 200 with the new key:\n%s", status, body)
+	}
+	if !retryErrInPanel.MatchString(body) || strings.Count(body, `role="alert"`) != 1 {
+		t.Errorf("the error is not there once, at the top of the New key panel:\n%s", body)
 	}
 }
 
