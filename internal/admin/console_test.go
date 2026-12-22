@@ -449,3 +449,28 @@ func TestConsoleKeyCreatedIsInLocalTime(t *testing.T) {
 		}
 	}
 }
+
+// Create key marks its label as wrong only when the label is what was refused.
+func TestConsoleCreateKeyMarksOnlyAWrongLabel(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return nil })
+	if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir(), Users: []string{"alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		why, want string
+		fields    url.Values
+		marked    bool
+	}{
+		{"a label that is too long", "A label is at most 64 characters", url.Values{"key": {"alice"}, "label": {strings.Repeat("x", 65)}}, true},
+		{"no bucket ticked", "in at least one bucket", url.Values{"key": {"alice"}, "reach": {"some"}}, false},
+		{"a bucket that is gone", "There is no bucket named gone.", url.Values{"key": {"alice"}, "reach": {"some"}, "b.gone": {"read"}}, false},
+	} {
+		rec := call(t, h, "POST", "/keys", form, strings.NewReader(tc.fields.Encode()))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
+			t.Errorf("Create key with %s = %d, want 400 and %q:\n%s", tc.why, rec.Code, tc.want, rec.Body)
+		}
+		if marked := strings.Contains(rec.Body.String(), `<input class="field err" id="label"`); marked != tc.marked {
+			t.Errorf("Create key with %s marks the label as wrong: %v, want %v", tc.why, marked, tc.marked)
+		}
+	}
+}

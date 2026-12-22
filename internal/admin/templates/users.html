@@ -126,7 +126,7 @@
   <div class="dlg-b">
     <div class="fgroup">
       <label class="flabel" for="label">Label <span class="fopt">(optional)</span></label>
-      <input class="field{{if .Err}} err{{end}}" id="label" name="label" value="{{.Q.Get "label"}}" placeholder="for example thanos compactor" maxlength="64" aria-describedby="label-hint" autofocus>
+      <input class="field{{if eq .ErrField "label"}} err{{end}}" id="label" name="label" value="{{.Q.Get "label"}}" placeholder="for example thanos compactor" maxlength="64" aria-describedby="label-hint" autofocus>
       <span class="fhint" id="label-hint">So you know later what uses this key.</span>
       {{if ne .ErrField "reach"}}{{template "ferr" .}}{{end}}
     </div>

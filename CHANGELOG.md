@@ -74,6 +74,8 @@ behavior.
   said "Backup saved." and kept the old password.
 - A key's "Created" date is in local time, like "Last used" beside it. It was in UTC, so a key could
   look used the day before it was made.
+- Create key marks the "Label" field as wrong only when the label is. It did so for every refusal,
+  such as an access choice with no bucket.
 
 ## [0.5.5] - 2026-12-19
 

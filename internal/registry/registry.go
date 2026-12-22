@@ -279,6 +279,14 @@ func (s State) checkAccess(user string, a Access) (Access, error) {
 	return a, nil
 }
 
+// CheckLabel refuses a label CreateKey would refuse, for its form.
+func CheckLabel(label string) error {
+	if utf8.RuneCountInString(label) > 64 || strings.ContainsFunc(label, unicode.IsControl) {
+		return invalid("A label is at most 64 characters, without tabs or line breaks. Shorten it.")
+	}
+	return nil
+}
+
 // CreateKey makes a new access key for a NAS user, with this access, and saves
 // it. It returns the key with its secret.
 func (r *Registry) CreateKey(user, label string, access Access) (Key, error) {
@@ -286,8 +294,8 @@ func (r *Registry) CreateKey(user, label string, access Access) (Key, error) {
 		return Key{}, invalid("A key needs the name of its NAS user.")
 	}
 	label = strings.TrimSpace(label)
-	if utf8.RuneCountInString(label) > 64 || strings.ContainsFunc(label, unicode.IsControl) {
-		return Key{}, invalid("A label is at most 64 characters, without tabs or line breaks. Shorten it.")
+	if err := CheckLabel(label); err != nil {
+		return Key{}, err
 	}
 	var raw [15 + 30]byte
 	rand.Read(raw[:])

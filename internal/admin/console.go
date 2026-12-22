@@ -854,7 +854,12 @@ func (s *server) newKey(r *http.Request, v *view) (url.Values, error) {
 		v.ErrField = "reach"
 		return nil, err
 	}
-	key, err := s.createKey(r.Context(), r.PostForm.Get("key"), r.PostForm.Get("label"), a)
+	label := strings.TrimSpace(r.PostForm.Get("label"))
+	if err := registry.CheckLabel(label); err != nil {
+		v.ErrField = "label"
+		return nil, err
+	}
+	key, err := s.createKey(r.Context(), r.PostForm.Get("key"), label, a)
 	if key.AccessKey == "" {
 		return nil, err
 	}
