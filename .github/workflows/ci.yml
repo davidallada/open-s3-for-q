@@ -25,6 +25,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          # The first job to finish saves a key's cache, for good. So each job that builds the
+          # server has its own key, or one would be left with what the other built.
+          cache-dependency-path: go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: go mod tidy leaves no diff
@@ -56,7 +59,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false # this job builds only actionlint
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
       # The runner has python3 but no pip, so zizmor comes as its release binary, checked by hash.
       - name: zizmor
@@ -84,6 +87,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          # Not the key of check.
+          cache-dependency-path: |
+            go.sum
+            scripts/build-qpkg.sh
       - run: scripts/build-qpkg.sh
       # The NAS has an old glibc, so the binary the package ships must be static.
       - name: the packaged binary is static
