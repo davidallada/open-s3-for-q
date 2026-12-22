@@ -32,6 +32,8 @@ behavior.
   form keeps the saved folder, marked "not there now", and saving it is refused until it is back.
 - The server starts when the activity log cannot be shortened or repaired, as on a full volume. It
   stopped with an error, and served no bucket.
+- A bucket stays served when its folder takes no write and its owner and policy are already right.
+  Both were written again at every start and change, and a refused write closed the bucket.
 
 ## [0.5.5] - 2026-12-19
 

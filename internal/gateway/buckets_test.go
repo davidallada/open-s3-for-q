@@ -1,7 +1,11 @@
 package gateway
 
 import (
+	"context"
+	"errors"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/versity/versitygw/auth"
+	"github.com/versity/versitygw/backend"
 	"os"
 	"path/filepath"
 	"strings"
@@ -217,5 +221,118 @@ func TestGeneratedPoliciesAreValid(t *testing.T) {
 func TestNoKeyRemovesThePolicy(t *testing.T) {
 	if p := policy("bucket-a", nil, nil); p != nil {
 		t.Errorf("policy with no keys = %s, want none", p)
+	}
+}
+
+// refusingWrites is a gateway serving the bucket b to alice's key, or to no key, over a folder that
+// from then on takes no write: its owner and policy can be read, and not changed.
+func refusingWrites(t *testing.T, keys []registry.Key) (*Gateway, *registry.State, string) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes xattrs on a read-only folder")
+	}
+	share := t.TempDir()
+	folder := filepath.Join(share, "b")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := &registry.State{
+		Spaces:  []registry.Space{{Name: "ssd", Path: share, Users: []string{"alice"}}},
+		Buckets: []registry.Bucket{{Name: "b", Space: "ssd", Dir: "b"}},
+		Keys:    keys,
+	}
+	g, err := Open(t.TempDir(), "admin", nil, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Apply(t.Context(), func() registry.State { return *state }); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(folder, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
+	return g, state, folder
+}
+
+var aliceKey = registry.Key{AccessKey: "alice-key", User: "alice", Access: registry.FullAccess}
+
+// A bucket whose owner and policy are already the wanted ones needs no write, so a folder that
+// refuses one keeps being served, also after a restart.
+func TestApplyWritesNothingThatIsAlreadyStored(t *testing.T) {
+	for name, keys := range map[string][]registry.Key{"with a policy": {aliceKey}, "with none": nil} {
+		t.Run(name, func(t *testing.T) {
+			g, state, _ := refusingWrites(t, keys)
+			current := func() registry.State { return *state }
+			if err := g.Apply(t.Context(), current); err != nil {
+				t.Errorf("Apply of what is stored = %v, want nil", err)
+			}
+			// Opened after the last use of g: the backend works from its own directory, the process's.
+			again, err := Open(t.TempDir(), "admin", nil, func(string) {})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := again.Apply(t.Context(), current); err != nil {
+				t.Errorf("Apply after a restart = %v, want nil", err)
+			}
+		})
+	}
+}
+
+// A bucket whose owner or policy is not the wanted one, and cannot be written, is closed: its
+// folder would otherwise keep the access of an earlier state.
+func TestApplyClosesABucketItCannotChange(t *testing.T) {
+	for name, tc := range map[string]struct {
+		keys   []registry.Key
+		change func(g *Gateway, state *registry.State)
+		want   string
+	}{
+		"another owner":     {nil, func(g *Gateway, _ *registry.State) { g.adminKey = "other" }, "cannot set its owner"},
+		"a key more":        {nil, func(_ *Gateway, s *registry.State) { s.Keys = []registry.Key{aliceKey} }, "cannot set its access policy"},
+		"the last key gone": {[]registry.Key{aliceKey}, func(_ *Gateway, s *registry.State) { s.Keys = nil }, "cannot set its access policy"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g, state, _ := refusingWrites(t, tc.keys)
+			tc.change(g, state)
+			_ = g.Apply(t.Context(), func() registry.State { return *state })
+			if reason := g.ClosedBuckets()["b"]; !strings.Contains(reason, tc.want) {
+				t.Errorf("reason = %q, want %q", reason, tc.want)
+			}
+		})
+	}
+}
+
+// unreadable is a backend whose owner and policy cannot be read; it counts the writes.
+type unreadable struct {
+	backend.Backend
+	owners, policies int
+}
+
+func (*unreadable) GetBucketAcl(context.Context, *s3.GetBucketAclInput) ([]byte, error) {
+	return nil, errors.New("read-failed")
+}
+
+func (*unreadable) GetBucketPolicy(context.Context, string) ([]byte, error) {
+	return nil, errors.New("read-failed")
+}
+
+func (u *unreadable) PutBucketAcl(context.Context, string, []byte) error {
+	u.owners++
+	return nil
+}
+
+func (u *unreadable) PutBucketPolicy(context.Context, string, []byte) error {
+	u.policies++
+	return nil
+}
+
+// A value that cannot be read may be anything, a policy where none is wanted too: it is written.
+func TestAnOwnerOrPolicyThatCannotBeReadIsWritten(t *testing.T) {
+	be := &unreadable{}
+	if _, err := setAccess(t.Context(), be, registry.State{}, registry.Bucket{Name: "b"}, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if be.owners != 1 || be.policies != 1 {
+		t.Errorf("wrote the owner %d times and the policy %d times, want once each", be.owners, be.policies)
 	}
 }

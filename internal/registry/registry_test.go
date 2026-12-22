@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -575,4 +576,32 @@ func FuzzParse(f *testing.F) {
 			t.Fatalf("round trip of %q changed the file:\n%s\nthen:\n%s\n(%v)", data, first, second, err)
 		}
 	})
+}
+
+// The keys keep their order over a restart: the bucket policies list them in it, and one that
+// reads differently is written again. Keys made within one second have the same creation time.
+func TestKeysKeepTheirOrderAfterARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	r, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 8 {
+		if _, err := r.CreateKey("alice", "", FullAccess); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(r *Registry) (list []string) {
+		for _, k := range r.State().Keys {
+			list = append(list, k.AccessKey)
+		}
+		return list
+	}
+	if got, want := ids(again), ids(r); !slices.Equal(got, want) {
+		t.Errorf("keys after a restart are %q, want %q", got, want)
+	}
 }

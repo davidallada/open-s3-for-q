@@ -155,9 +155,7 @@ func parse(data []byte) (State, error) {
 	switch err := json.Unmarshal(f.Keys, &byID); {
 	case len(f.Keys) == 0:
 	case err == nil:
-		s.Keys = slices.SortedFunc(maps.Values(byID), func(a, b Key) int {
-			return cmp.Or(a.Created.Compare(b.Created), strings.Compare(a.AccessKey, b.AccessKey))
-		})
+		s.Keys = slices.SortedFunc(maps.Values(byID), compareKeys)
 	case json.Unmarshal(f.Keys, &s.Keys) == nil:
 		for i := range s.Keys {
 			s.Keys[i].Access = FullAccess
@@ -166,6 +164,12 @@ func parse(data []byte) (State, error) {
 		return State{}, err
 	}
 	return s, nil
+}
+
+// compareKeys orders keys by when they were made. The bucket policies list them in this order and
+// are compared byte for byte, so it must be the same before and after a restart.
+func compareKeys(a, b Key) int {
+	return cmp.Or(a.Created.Compare(b.Created), strings.Compare(a.AccessKey, b.AccessKey))
 }
 
 // marshal is the file of a state.
@@ -301,6 +305,7 @@ func (r *Registry) CreateKey(user, label string, access Access) (Key, error) {
 			return err
 		}
 		s.Keys = append(s.Keys, k)
+		slices.SortFunc(s.Keys, compareKeys)
 		return nil
 	}); err != nil {
 		return Key{}, err

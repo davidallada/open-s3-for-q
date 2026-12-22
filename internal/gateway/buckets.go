@@ -1,8 +1,10 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -30,8 +32,9 @@ var (
 	}
 )
 
-// setAccess writes a bucket's owner and policy, and returns the access keys
-// the policy names. The gateway only knows owners and bucket policies; spaces
+// setAccess makes a bucket's stored owner and policy the wanted ones, and returns the access keys
+// the policy names. It writes only a value that reads differently, or not at all: a folder that
+// takes no write keeps being served as long as what it holds is right. The gateway only knows owners and bucket policies; spaces
 // and access lists are ours.
 //
 // The owner is the administrator's access key. A registered folder has no
@@ -42,8 +45,10 @@ var (
 func setAccess(ctx context.Context, be backend.Backend, s registry.State, b registry.Bucket, adminAccessKey string) ([]string, error) {
 	// Marshal cannot fail here or below: the values are strings and lists of strings.
 	owner, _ := json.Marshal(auth.ACL{Owner: adminAccessKey})
-	if err := be.PutBucketAcl(ctx, b.Name, owner); err != nil {
-		return nil, fmt.Errorf("cannot set its owner: %w", err)
+	if stored, err := be.GetBucketAcl(ctx, &s3.GetBucketAclInput{Bucket: &b.Name}); err != nil || !bytes.Equal(stored, owner) {
+		if err := be.PutBucketAcl(ctx, b.Name, owner); err != nil {
+			return nil, fmt.Errorf("cannot set its owner: %w", err)
+		}
 	}
 	var readers, writers []string
 	for _, k := range s.Keys {
@@ -55,10 +60,23 @@ func setAccess(ctx context.Context, be backend.Backend, s registry.State, b regi
 			readers = append(readers, k.AccessKey)
 		}
 	}
-	if err := be.PutBucketPolicy(ctx, b.Name, policy(b.Name, readers, writers)); err != nil {
-		return nil, fmt.Errorf("cannot set its access policy: %w", err)
+	if want := policy(b.Name, readers, writers); !hasPolicy(ctx, be, b.Name, want) {
+		if err := be.PutBucketPolicy(ctx, b.Name, want); err != nil {
+			return nil, fmt.Errorf("cannot set its access policy: %w", err)
+		}
 	}
 	return readers, nil
+}
+
+// hasPolicy reports whether the bucket's stored policy is want, byte for byte; nil is no policy.
+// One that cannot be read is not want.
+func hasPolicy(ctx context.Context, be backend.Backend, bucket string, want []byte) bool {
+	stored, err := be.GetBucketPolicy(ctx, bucket)
+	if want == nil {
+		e, ok := errors.AsType[s3err.S3Error](err)
+		return ok && e.BaseError().Code == s3err.GetAPIError(s3err.ErrNoSuchBucketPolicy).BaseError().Code
+	}
+	return err == nil && bytes.Equal(stored, want)
 }
 
 // policy is a bucket's policy for these keys; nil, which removes the policy, when there are

@@ -195,10 +195,11 @@ uid and primary gid. An unknown key, or a user that no longer resolves, is refus
     the scope and the policy say (`isBucketListed` in `backend/posix/posix.go`, v1.11.0; found by
     the tests).
   - The actions of each level are `readActions` and `writeActions` in `internal/gateway/buckets.go`.
-  - The policy lives in the xattr `user.policy` on the bucket's real folder. It is derived state: we
-    rewrite it at start (§5). Because it outlives us on the folder, a bucket whose owner or policy
-    cannot be written is closed (its link removed) and the change reported as failed; otherwise the
-    folder would come back with the access an earlier run gave it.
+  - The policy lives in the xattr `user.policy` on the bucket's real folder. It is derived state: at
+    start and after each change (§5) we read the owner and the policy, and write each one that is
+    not byte for byte the wanted one or cannot be read. Because they outlive us on the folder, a
+    bucket whose owner or policy is not the wanted one and cannot be written is closed (its link
+    removed) and the change reported as failed; otherwise the folder would come back with the access an earlier run gave it.
 - **Key store:** access keys and secrets live in the registry file, mode `0600`, owner root. SigV4
   needs the raw secret, so it cannot be hashed. We do not encrypt it with a key stored next to it,
   which would add code and no protection. Secrets are never logged. A NAS administrator sees one at
@@ -333,7 +334,7 @@ the NAS.
   the browser's session cookie reaches the server through the proxy, and the page works in the
   QTS desktop window.
 - Every change is saved to the registry first and then applied to the running gateway: the bucket
-  links and each bucket's owner and policy are rebuilt from the whole state, the same code that runs
+  links and each bucket's owner and policy are brought in line with the whole state, the same code that runs
   at start. Nothing needs a restart.
 - There is no separate list of "users enabled for S3". A user is enabled by being on a space's
   access list and having a key.
@@ -350,8 +351,8 @@ one line per closed bucket and why, and per removed or moved bucket still served
 on the admin listener, without login.
 
 A bucket is closed, and the others still served, when its folder is away (share not mounted yet at
-boot, or locked), when what a kill left in it cannot be repaired, or when its owner or policy
-cannot be written. Closed buckets, and a removed or moved bucket whose link could not be removed,
+boot, or locked), when what a kill left in it cannot be repaired, or when its owner or policy is
+not the wanted one and cannot be written. Closed buckets, and a removed or moved bucket whose link could not be removed,
 are tried again every 30 seconds; the repair of §2 runs before a
 bucket is linked, at start and at every reopening.
 
