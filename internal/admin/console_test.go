@@ -474,3 +474,25 @@ func TestConsoleCreateKeyMarksOnlyAWrongLabel(t *testing.T) {
 		}
 	}
 }
+
+// A failed Turn off, sent as the key's row sends it, is said in the user's panel, which stays open: the
+// page's banner would be behind it, or the panel gone.
+func TestConsoleFailedTurnOffStaysInTheUserPanel(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return errors.New("apply-failed") })
+	if _, err := reg.CreateKey("alice", "laptop", registry.FullAccess); err != nil {
+		t.Fatal(err)
+	}
+	panel := call(t, h, "GET", "/users?user=alice", "", nil).Body.String()
+	row := regexp.MustCompile(`<form method="post" action="` + Path + `/keys/off">.*?</form>`).FindString(panel)
+	fields := url.Values{}
+	for _, in := range regexp.MustCompile(`name="([^"]*)" value="([^"]*)"`).FindAllStringSubmatch(row, -1) {
+		fields.Set(in[1], in[2])
+	}
+
+	rec := call(t, h, "POST", "/keys/off", form, strings.NewReader(fields.Encode()))
+
+	inPanel := regexp.MustCompile(`id="dlg-title">alice</h2>(?s:.*?)<div class="dlg-b">\s*<p class="ferr" role="alert">[^<]*apply-failed`)
+	if body := rec.Body.String(); rec.Code != http.StatusInternalServerError || !inPanel.MatchString(body) || strings.Count(body, `role="alert"`) != 1 {
+		t.Errorf("a failed Turn off with %v = %d, want 500 and the error once, at the top of alice's panel:\n%s", fields, rec.Code, body)
+	}
+}

@@ -76,6 +76,8 @@ behavior.
   look used the day before it was made.
 - Create key marks the "Label" field as wrong only when the label is. It did so for every refusal,
   such as an access choice with no bucket.
+- When "Turn off" or "Turn on" of a key fails, the user's panel stays open and says why. It closed,
+  and the reason was on the page behind it.
 
 ## [0.5.5] - 2026-12-19
 
