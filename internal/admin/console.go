@@ -127,10 +127,11 @@ type view struct {
 	Users              []userView // each user on a list or with a key
 	NotServed, Missing int        // buckets not served; users not found on the NAS
 
-	Shares    []shareView // to register a space on, available ones first
-	Accounts  []string    // the NAS's accounts, to pick users from
-	Folders   []string    // in the share or space the open form names
-	FolderErr string      // why they could not be listed
+	Shares    []shareView     // to register a space on, available ones first
+	Accounts  []string        // the NAS's accounts, to pick users from
+	Folders   []string        // in the share or space the open form names
+	Away      map[string]bool // of the backup form's Folders, those that cannot be offered now
+	FolderErr string          // why they could not be listed
 	NewKey    *registry.Key
 	Shown     bool // NewKey was made before: Show secret, not Create key
 
@@ -567,13 +568,20 @@ func (s *server) fill(r *http.Request, v *view) error {
 			return err
 		}
 		// Opened to change the backup, the form starts as it is; the password field stays empty.
-		if b := v.State.Backup; b != nil && !v.Posted {
+		// saved names its folder as the list does, or by its path when no share holds it now.
+		var saved string
+		var savedShare platform.Share
+		if b := v.State.Backup; b != nil {
+			saved = b.Folder
 			for _, sh := range shares {
-				if b.Folder == sh.Path || filepath.Dir(b.Folder) == sh.Path {
-					q.Set("folder", path.Join(sh.Name, b.Folder[len(sh.Path):]))
+				if rel, err := filepath.Rel(sh.Path, b.Folder); err == nil && filepath.IsLocal(rel) {
+					saved, savedShare = path.Join(sh.Name, rel), sh
 				}
 			}
-			q.Set("keep", strconv.Itoa(b.Keep))
+			if !v.Posted || !q.Has("folder") {
+				q.Set("folder", saved)
+				q.Set("keep", strconv.Itoa(b.Keep))
+			}
 		}
 		if !q.Has("keep") {
 			q.Set("keep", "30")
@@ -590,6 +598,19 @@ func (s *server) fill(r *http.Request, v *view) error {
 					v.Folders = append(v.Folders, path.Join(sh.Name, d))
 				}
 			}
+		}
+		// The saved folder, and the one picked in a refused form, are in the list even when they are
+		// not among those: with neither selected, the browser would send the first folder.
+		v.Away = map[string]bool{}
+		if saved != "" && !slices.Contains(v.Folders, saved) {
+			v.Folders = slices.Insert(v.Folders, 0, saved)
+			// One below a share's top is never among them, and may still be there.
+			_, err := s.folders(savedShare.Path)
+			v.Away[saved] = err != nil || s.checkBackupFolder(v.State, savedShare.Path, v.State.Backup.Folder) != nil
+		}
+		if pick := q.Get("folder"); v.Posted && pick != "" && !slices.Contains(v.Folders, pick) {
+			v.Folders = slices.Insert(v.Folders, 0, pick)
+			v.Away[pick] = true
 		}
 	case v.Page == "spaces" && q.Has("edit"), v.Page == "users" && q.Has("add"):
 		accounts, err := s.nas.Accounts(ctx)
@@ -977,6 +998,9 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 	}
 	i := slices.IndexFunc(shares, func(sh platform.Share) bool { return sh.Name == shareName })
 	if i < 0 {
+		if pick := f.Get("folder"); pick != "" {
+			return at("folder", refuse("The folder %s is not there now: the NAS has no share that holds it. Pick another folder, or bring its share back.", pick))
+		}
 		return at("folder", refuse("Pick a folder."))
 	}
 	if folder != "" && !filepath.IsLocal(folder) {
@@ -995,6 +1019,13 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 		if err := s.checkBackupFolder(state, shares[i].Path, dir); err != nil {
 			v.ErrField = "folder"
 			return "", httpError{http.StatusBadRequest, err}
+		}
+		// The saved folder is in the form even while its share cannot be listed: it is not saved again then.
+		if old := state.Backup; old != nil && old.Folder == dir {
+			if _, err := s.folders(shares[i].Path); err != nil {
+				v.ErrField = "folder"
+				return "", refuse("The folder %s is not there now: its share cannot be read: %w. Pick another folder, or bring its share back.", dir, err)
+			}
 		}
 		did := fmt.Sprintf("Backup set up: into %s, keeping %d", dir, keep)
 		if old := state.Backup; old != nil {

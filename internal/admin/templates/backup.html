@@ -56,9 +56,9 @@
     <div class="fgroup">
       <label class="flabel" for="folder">Folder</label>
       <select class="field wide" id="folder" name="folder" aria-describedby="folder-hint">
-        {{- range .Folders}}<option value="{{.}}"{{if eq . ($.Q.Get "folder")}} selected{{end}}>{{.}}</option>{{end}}
+        {{- range .Folders}}<option value="{{.}}"{{if eq . ($.Q.Get "folder")}} selected{{end}}>{{.}}{{if index $.Away .}} (not there now){{end}}</option>{{end}}
       </select>
-      <span class="fhint" id="folder-hint">A share, or a folder at its top. A share's name alone is the whole share. Folders of buckets are not listed: the backups would be served over S3 there.</span>
+      <span class="fhint" id="folder-hint">A share, or a folder at its top. A share's name alone is the whole share. Folders of buckets are not allowed: the backups would be served over S3 there.</span>
       {{- if eq .ErrField "folder"}}{{template "ferr" .}}{{end}}
     </div>
     <div class="fgroup">
