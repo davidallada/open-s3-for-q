@@ -16,6 +16,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/davidallada/open-s3-for-q/internal/activity"
 	"github.com/davidallada/open-s3-for-q/internal/platform"
@@ -426,5 +427,25 @@ func TestConsoleChangeBackupShareGoneWhileTheFormIsOpen(t *testing.T) {
 	}
 	if want := `<option value="Vault/bk" selected>Vault/bk (not there now)</option>`; !slices.Contains(options, want) || *reg.State().Backup != saved {
 		t.Errorf("the refused form offers %q, want %q and the backup unchanged", options, want)
+	}
+}
+
+// A key's Created date is in local time, as its Last used is: in UTC, a key made and used on one evening
+// looks used the day before it was made.
+func TestConsoleKeyCreatedIsInLocalTime(t *testing.T) {
+	old := time.Local
+	time.Local = time.FixedZone("UTC-5", -5*60*60)
+	t.Cleanup(func() { time.Local = old })
+	stateDir := t.TempDir()
+	const registryJSON = `{"keys":{"AKTEST":{"access_key":"AKTEST","user":"alice","created":"2026-12-21T02:00:00Z","access":{}}}}`
+	if err := os.WriteFile(filepath.Join(stateDir, "registry.json"), []byte(registryJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h, _, _ := testServerOn(t, &platform.Fake{AdminSessions: []string{adminSID}}, stateDir, func() error { return nil })
+	for _, path := range []string{"/users?user=alice", "/users?user=alice&revoke=AKTEST"} {
+		body := call(t, h, "GET", path, "", nil).Body.String()
+		if got := regexp.MustCompile(`Created [\d-]+`).FindAllString(body, -1); len(got) == 0 || slices.ContainsFunc(got, func(s string) bool { return s != "Created 2026-12-20" }) {
+			t.Errorf("GET %s says %q of a key made at 21:00 on 2026-12-20, want Created 2026-12-20", path, got)
+		}
 	}
 }

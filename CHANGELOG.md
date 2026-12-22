@@ -72,6 +72,8 @@ behavior.
   already on.
 - Change backup no longer ignores what is typed in "Password again" while "Password" is empty. It
   said "Backup saved." and kept the old password.
+- A key's "Created" date is in local time, like "Last used" beside it. It was in UTC, so a key could
+  look used the day before it was made.
 
 ## [0.5.5] - 2026-12-19
 
