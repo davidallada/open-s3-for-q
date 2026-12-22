@@ -559,6 +559,24 @@ func TestKeyFromAFileOfAListHasFullAccess(t *testing.T) {
 	}
 }
 
+// The file is written by access key ID, so keys that a file made by hand gives none, or another one
+// than their name, would be lost at the next save.
+func TestOpenRejectsAKeyWithoutItsID(t *testing.T) {
+	for name, keys := range map[string]string{
+		"no access_key":           `{"AK1": {"secret_key": "s", "user": "alice"}, "AK2": {"secret_key": "s", "user": "bob"}}`,
+		"another key's":           `{"AK1": {"access_key": "AK1", "user": "alice"}, "AK2": {"access_key": "AK1", "user": "bob"}}`,
+		"no access_key in a list": `[{"secret_key": "s", "user": "alice"}, {"secret_key": "s", "user": "bob"}]`,
+	} {
+		path := filepath.Join(t.TempDir(), "registry.json")
+		if err := os.WriteFile(path, []byte(`{"keys": `+keys+`, "spaces": [], "buckets": []}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Open(path); err == nil || !strings.Contains(err.Error(), "access_key") {
+			t.Errorf("Open of a file with %s: err = %v, want one that names access_key", name, err)
+		}
+	}
+}
+
 // A server of 0.4.0 reads keys as a list. The file keeps them in an object, which it cannot read,
 // so after a downgrade it stops instead of giving a limited key full access.
 func TestFileKeepsKeysWhereAListReaderFails(t *testing.T) {

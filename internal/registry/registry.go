@@ -155,9 +155,18 @@ func parse(data []byte) (State, error) {
 	switch err := json.Unmarshal(f.Keys, &byID); {
 	case len(f.Keys) == 0:
 	case err == nil:
+		for id, k := range byID {
+			// The file is written by access_key: keys without one would become a single entry.
+			if k.AccessKey != id {
+				return State{}, fmt.Errorf("the key %q has the access_key %q: both must be the same", id, k.AccessKey)
+			}
+		}
 		s.Keys = slices.SortedFunc(maps.Values(byID), compareKeys)
 	case json.Unmarshal(f.Keys, &s.Keys) == nil:
 		for i := range s.Keys {
+			if s.Keys[i].AccessKey == "" {
+				return State{}, fmt.Errorf("a key of the user %q has no access_key", s.Keys[i].User)
+			}
 			s.Keys[i].Access = FullAccess
 		}
 	default:
