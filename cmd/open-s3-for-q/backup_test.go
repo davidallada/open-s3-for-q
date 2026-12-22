@@ -153,8 +153,8 @@ func waitForBackupMetric(t *testing.T, gw running) {
 	})
 }
 
-// A backup written whose prune then failed is still written: the metric says when, and the page
-// shows the prune's error.
+// A backup written whose prune then failed is still written: the metric says when, and the pages
+// say so with the prune's error, and not that it failed.
 func TestBackupWrittenButNotPrunedSetsTheMetric(t *testing.T) {
 	setForTest(t, &writeBackup, func(stateDir string, b registry.Backup) (string, error) {
 		file, err := backup.Write(stateDir, b)
@@ -164,10 +164,26 @@ func TestBackupWrittenButNotPrunedSetsTheMetric(t *testing.T) {
 		return file, errors.New("prune: remove refused")
 	})
 	s, folder := backupSite(t)
+	// Without a space, Overview shows the first steps and not what needs a look.
+	if err := s.reg.AddSpace(registry.Space{Name: "docs", Path: filepath.Dir(folder)}); err != nil {
+		t.Fatal(err)
+	}
 	backupOn(t, s, folder)
 	gw := startGateway(t, s.stateDir, s.nas, "-metrics-listen", freePort)
 	waitForBackupMetric(t, gw)
-	gw.adminClient(t).page("/backup", "prune: remove refused")
+	browser := gw.adminClient(t)
+	eventually(t, "the backup shown written, with the prune's error", func() error {
+		page := browser.page("/backup")
+		if !strings.Contains(page, `<span class="badge warn">Written, clean-up failed</span>`) ||
+			!strings.Contains(page, "The last backup was written, but prune: remove refused") {
+			return errors.New("the page does not show it")
+		}
+		return nil
+	})
+	page := browser.page("/", "The last backup was written, but the clean-up after it failed.")
+	if strings.Contains(page, "All good") || strings.Contains(page, "The last backup failed") {
+		t.Error("Overview says that all is good, or that the backup failed")
+	}
 }
 
 // With no change at all, a backup is written again on the timer.
@@ -183,6 +199,10 @@ func TestBackupIsWrittenOnTheTimer(t *testing.T) {
 func TestFailedBackupIsTriedAgain(t *testing.T) {
 	setForTest(t, &reopenEvery, 50*time.Millisecond)
 	s, folder := backupSite(t)
+	// Without a space, Overview shows the first steps and not what needs a look.
+	if err := s.reg.AddSpace(registry.Space{Name: "docs", Path: filepath.Dir(folder)}); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(folder); err != nil {
 		t.Fatal(err)
 	}
@@ -194,10 +214,19 @@ func TestFailedBackupIsTriedAgain(t *testing.T) {
 		}
 		return nil
 	})
+	if page := browser.page("/", "The last backup failed."); strings.Contains(page, "All good") {
+		t.Error("Overview says that all is good while the last backup failed")
+	}
 	if err := os.Mkdir(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	waitForBackups(t, folder, 1)
+	eventually(t, "Overview shown all good again", func() error {
+		if !strings.Contains(browser.page("/"), "All good") {
+			return errors.New("the page does not show it")
+		}
+		return nil
+	})
 }
 
 func TestConsoleBackupOff(t *testing.T) {

@@ -221,6 +221,9 @@ func TestConsoleStorageMap(t *testing.T) {
 	if n := strings.Count(page, "<meter "); n != 1 {
 		t.Errorf("the card has %d meters, want 1: none for the share that is away", n)
 	}
+	if !strings.Contains(page, "The folder of the space <strong>gone</strong> cannot be reached.") || strings.Contains(page, "All good") {
+		t.Error("Needs attention does not list the space whose share is away, or says that all is good")
+	}
 }
 
 // A row with a bucket that is not served says how many.

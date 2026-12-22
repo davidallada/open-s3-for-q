@@ -45,6 +45,13 @@
     <form method="post" action="{{$.Path}}/retry"><button class="btn sm">Retry</button></form>
   </div>
   {{- end}}{{end}}
+  {{- range .Spaces}}{{if not .Used}}
+  <div class="attn">
+    <span class="badge bad">Share is away</span>
+    <div class="text">The folder of the space <strong>{{.Name}}</strong> cannot be reached. Its share may be locked, not mounted or gone.</div>
+    <a class="btn sm" href="{{$.Path}}/spaces?edit={{.Name}}">Open</a>
+  </div>
+  {{- end}}{{end}}
   {{- range .Spaces}}{{if .NFS}}
   <div class="attn">
     <span class="badge warn">Writable over NFS</span>
@@ -59,10 +66,10 @@
     <a class="btn sm" href="{{$.Path}}/users?user={{.Name}}">Open</a>
   </div>
   {{- end}}{{end}}
-  {{- if not (or .NotServed .Missing .AnyNFS)}}
+  {{- if .AllGood}}
   <div class="attn"><span class="badge ok">All good</span><div class="text">Every bucket is served, and nothing needs a look.</div></div>
   {{- end}}
-  <div class="foot">{{if not .State.Backup}}Backup is off.<a class="push" href="{{.Path}}/backup">Set up backup</a>{{else}}{{with .LastBackup}}{{if .Err}}<span class="bad">The last backup failed.</span>{{else}}Last backup{{end}}<span class="mono push">{{.Time.Local.Format "2006-01-02 15:04:05 MST"}}</span>{{else}}No backup written since the app started.{{end}}{{end}}</div>
+  <div class="foot">{{if not .State.Backup}}Backup is off.<a class="push" href="{{.Path}}/backup">Set up backup</a>{{else}}{{with .LastBackup}}{{if and .Err .File}}<span class="warn">The last backup was written, but the clean-up after it failed.</span>{{else if .Err}}<span class="bad">The last backup failed.</span>{{else}}Last backup{{end}}<span class="mono push">{{.Time.Local.Format "2006-01-02 15:04:05 MST"}}</span>{{else}}No backup written since the app started.{{end}}{{end}}</div>
 </div>
 </div>
 <div>

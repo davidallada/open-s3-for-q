@@ -40,6 +40,10 @@ behavior.
   stored. The stop waited for it, but it was answered 500 and nothing was stored.
 - A new secret key never starts with "-". The console's commands for `aws` and `mc` failed with
   such a key, about 1 in 64. If one of yours starts with "-", make a new key.
+- Overview no longer says "All good" while the last backup failed or a space's share is away. It
+  now lists the share under Needs attention.
+- A backup that was written is no longer shown as "Failed" when only the clean-up of older ones
+  after it failed. Backup and Overview say what happened.
 
 ## [0.5.5] - 2026-12-19
 

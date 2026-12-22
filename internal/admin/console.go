@@ -198,6 +198,13 @@ func (v *view) AnyNFS() bool {
 	return slices.ContainsFunc(v.Spaces, func(sp spaceView) bool { return sp.NFS })
 }
 
+// AllGood reports whether nothing on Overview needs a look: what its other cards and lines report too.
+func (v *view) AllGood() bool {
+	away := slices.ContainsFunc(v.Spaces, func(sp spaceView) bool { return sp.Used == "" })
+	backupErr := v.State.Backup != nil && v.LastBackup != nil && v.LastBackup.Err != nil
+	return v.NotServed == 0 && v.Missing == 0 && !v.AnyNFS() && !away && !backupErr
+}
+
 func (v *view) AvailableShares() int {
 	n := 0
 	for _, sh := range v.Shares {

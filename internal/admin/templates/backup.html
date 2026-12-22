@@ -3,9 +3,11 @@
 {{template "pagehead" (dict "title" "Backup" "sub" "The app's state, with every S3 key, encrypted and written to a folder on a share every day and after every change. Copy that folder off the NAS." "pri" "Change backup" "href" (print .Path "/backup?set=1"))}}
 {{- $last := .LastBackup}}
 <div class="card">
-  <div class="cardh row"><h2 class="h2">Last backup</h2>{{if not $last}}<span class="badge">Not yet</span>{{else if $last.Err}}<span class="badge bad">Failed</span>{{else}}<span class="badge ok">Written</span>{{end}}</div>
+  <div class="cardh row"><h2 class="h2">Last backup</h2>{{if not $last}}<span class="badge">Not yet</span>{{else if and $last.Err $last.File}}<span class="badge warn">Written, clean-up failed</span>{{else if $last.Err}}<span class="badge bad">Failed</span>{{else}}<span class="badge ok">Written</span>{{end}}</div>
   <div class="pad gap">
-    {{- with $last}}{{if .Err}}
+    {{- with $last}}{{if and .Err .File}}
+    <p class="banner warn">The last backup was written, but {{.Err}}</p>
+    {{- else if .Err}}
     <p class="banner bad">The last backup failed: {{.Err}}</p>
     {{- end}}{{end}}
     <dl class="kv">

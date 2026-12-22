@@ -151,6 +151,7 @@ Confirm titles are "Remove the `<kind>` `<name>`?", "Revoke the key `<name>`?" o
 | A member will be added when you save | New | neutral |
 | Nothing needs a look | All good | `ok` |
 | The last backup was written | Written | `ok` |
+| The last backup was written, but the older ones could not be cleaned up | Written, clean-up failed | `warn` |
 | The last backup failed | Failed | `bad` |
 | No backup since the start | Not yet | neutral |
 
