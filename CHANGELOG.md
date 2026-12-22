@@ -50,6 +50,10 @@ behavior.
   first 1,000 in a bucket until the next hour.
 - The parts of an upload whose abort was cut off by a kill are deleted at the next start. They
   stayed on disk for good.
+- The service's start fails when another server already answers on the console's port. App Center
+  showed the app as running while the new server had ended.
+- A start at boot and one from App Center wait for each other. The script runs under two names
+  there, and a run under one took away the lock of the other.
 
 ## [0.5.5] - 2026-12-19
 

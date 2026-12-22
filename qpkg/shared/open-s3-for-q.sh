@@ -40,10 +40,11 @@ running() {
 }
 
 # One start, stop or restart at a time. The lock is a link to its holder's PID (ln -s is atomic),
-# and one whose holder is no longer this script, which a killed run leaves, is taken over.
+# and one whose holder is no longer this script, which a killed run leaves, is taken over. QTS runs
+# the script under two names, in init.d and in rcS.d; both hold the package's name.
 lock() {
     until ln -s "$$" "$LOCK" 2>/dev/null; do
-        holder=$(readlink "$LOCK") && ! grep -qF "${0##*/}" "/proc/$holder/cmdline" 2>/dev/null && [ "$(readlink "$LOCK")" = "$holder" ] && rm -f "$LOCK"
+        holder=$(readlink "$LOCK") && ! grep -qF "$QPKG_NAME" "/proc/$holder/cmdline" 2>/dev/null && [ "$(readlink "$LOCK")" = "$holder" ] && rm -f "$LOCK"
         sleep 1
     done
     trap 'rm -f "$LOCK"' EXIT
@@ -106,6 +107,13 @@ do_start() {
             event 2 "cannot move the new S3 certificate into $(dirname "$CERT")"
             return 1
         fi
+    fi
+
+    # A server that the PID file does not name, such as one whose PID file was lost, would answer
+    # below in place of ours.
+    if /sbin/curl --silent --fail --max-time 1 "http://$ADMIN_ADDR/healthz" >/dev/null 2>&1; then
+        event 2 "another process answers on $ADMIN_ADDR already; stop it first"
+        return 1
     fi
 
     (
