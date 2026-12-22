@@ -197,22 +197,33 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	})
 	every(time.Minute, nil, ids.Save)
 
+	serving := make(chan struct{}) // closed once every S3 port is open
 	if *adminListen != "" {
 		// The admin API trusts the NAS's session cookie and speaks plain HTTP. On another
 		// address a browser would send that cookie to it in clear.
 		if host, _, err := net.SplitHostPort(*adminListen); err != nil || !net.ParseIP(host).IsLoopback() {
 			return fmt.Errorf("-admin-listen %q: must be a loopback address with a port, such as 127.0.0.1:7071", *adminListen)
 		}
-		// For the service script and for monitoring; they need no login.
+		// For the service script and for monitoring; they need no login. Until the S3 ports are open
+		// the start can still fail, so neither says ok before that.
 		mux := http.NewServeMux()
-		mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
-		mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
-			if err := gw.Closed(); err != nil {
-				http.Error(w, err.Error(), http.StatusServiceUnavailable)
-				return
+		okWhen := func(problem func() error) http.HandlerFunc {
+			return func(w http.ResponseWriter, _ *http.Request) {
+				err := errors.New("starting: S3 is not served yet")
+				select {
+				case <-serving:
+					err = problem()
+				default:
+				}
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusServiceUnavailable)
+					return
+				}
+				fmt.Fprintln(w, "ok")
 			}
-			fmt.Fprintln(w, "ok")
-		})
+		}
+		mux.HandleFunc("GET /healthz", okWhen(func() error { return nil }))
+		mux.HandleFunc("GET /readyz", okWhen(gw.Closed))
 		_, port, err := net.SplitHostPort(*listen)
 		if err != nil {
 			return fmt.Errorf("-listen %q: %w", *listen, err)
@@ -287,7 +298,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	}
 
 	cfg := &embedgw.Config{
-		S3Options:      s3Options,
+		// The plain HTTP port, if any, is open before RunVersityGW opens this server's.
+		S3Options:      append(s3Options, s3api.WithOnListen(func() { close(serving) })),
 		RootUserAccess: access,
 		RootUserSecret: secret,
 		Region:         region,

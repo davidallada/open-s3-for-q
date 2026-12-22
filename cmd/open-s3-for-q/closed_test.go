@@ -1,18 +1,24 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"github.com/davidallada/open-s3-for-q/internal/platform"
 	"github.com/davidallada/open-s3-for-q/internal/registry"
+	"github.com/davidallada/open-s3-for-q/internal/testcert"
+	"github.com/davidallada/open-s3-for-q/internal/testport"
 )
 
 // A bucket whose leftovers cannot be repaired is closed. It must not keep
@@ -142,4 +148,59 @@ func TestRemovedBucketThatCouldNotBeStoppedIsStoppedLater(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// Neither check says ok before S3 is served: the start can still fail. The certificate comes through
+// a pipe, so the start waits, after the console's port is open and before S3's are, until it is written.
+func TestHealthAndReadyWaitForS3(t *testing.T) {
+	dir := t.TempDir()
+	certFile, keyFile, _, err := testcert.Write(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := os.ReadFile(certFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipe := filepath.Join(dir, "pipe")
+	if err := syscall.Mkfifo(pipe, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	admin, err := testport.Addr()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	ended := make(chan error, 1)
+	go func() {
+		ended <- run(ctx, []string{"-state-dir", t.TempDir(), "-listen", "127.0.0.1:0", "-admin-listen", admin, "-tls-cert", pipe, "-tls-key", keyFile},
+			func(string) string { return "unused" }, &platform.Fake{})
+	}()
+	waitFor(t, "the console's port to open", func() bool {
+		conn, err := net.Dial("tcp", admin)
+		if err == nil {
+			conn.Close()
+		}
+		return err == nil
+	})
+
+	for _, path := range []string{"/healthz", "/readyz"} {
+		if status, body := httpGet(t, admin, path); status != http.StatusServiceUnavailable {
+			t.Errorf("%s = %d %q before S3 is served, want 503", path, status, body)
+		}
+	}
+	if err := os.WriteFile(pipe, cert, 0); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/healthz", "/readyz"} {
+		waitFor(t, path+" to be 200", func() bool {
+			status, _ := httpGet(t, admin, path)
+			return status == http.StatusOK
+		})
+	}
+	stop()
+	if err := <-ended; err != nil {
+		t.Errorf("run returned %v after the stop, want nil", err)
+	}
 }

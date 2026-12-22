@@ -354,9 +354,9 @@ the NAS.
 
 ## 8. Observability (R14, S1)
 
-`/healthz` (process is up) and `/readyz` (200 when the served buckets are the registry's; 503 with
+`/healthz` (S3 is served) and `/readyz` (200 when the served buckets are the registry's; 503 with
 one line per closed bucket and why, and per removed or moved bucket still served from its old folder)
-on the admin listener, without login.
+on the admin listener, without login. Both are 503 until the S3 ports are open.
 
 A bucket is closed, and the others still served, when its folder is away (share not mounted yet at
 boot, or locked), when what a kill left in it cannot be repaired, or when its owner or policy is

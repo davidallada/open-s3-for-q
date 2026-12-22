@@ -66,6 +66,8 @@ behavior.
   wrong flag is reported once. The app's own start is not affected.
 - A stop closes the plain HTTP port together with the HTTPS one. The plain port took new requests
   until the transfers on the other had ended, and the stop could take 20 seconds in place of 10.
+- `/healthz` and `/readyz` answer 503 until the S3 ports are open. They said "ok" before, so a start
+  that was about to fail, on a port already taken for example, could look healthy.
 - The service's start fails when another server already answers on the console's port. App Center
   showed the app as running while the new server had ended.
 - A start at boot and one from App Center wait for each other. The script runs under two names
