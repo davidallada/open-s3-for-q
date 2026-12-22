@@ -36,6 +36,8 @@ behavior.
   Both were written again at every start and change, and a refused write closed the bucket.
 - A change made in the console while the server is stopping is applied. It failed, closed every
   bucket under the transfers still finishing, and left "not served" lines in Activity.
+- An upload, a copy or the end of a multipart upload that is under way when the server stops is
+  stored. The stop waited for it, but it was answered 500 and nothing was stored.
 
 ## [0.5.5] - 2026-12-19
 

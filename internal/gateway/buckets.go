@@ -12,6 +12,7 @@ import (
 	"github.com/versity/versitygw/auth"
 	"github.com/versity/versitygw/backend"
 	"github.com/versity/versitygw/s3err"
+	"github.com/versity/versitygw/s3response"
 
 	"github.com/davidallada/open-s3-for-q/internal/registry"
 )
@@ -126,4 +127,20 @@ func (r registeredBucketsOnly) CreateBucket(ctx context.Context, input *s3.Creat
 
 func (registeredBucketsOnly) DeleteBucket(context.Context, string) error {
 	return s3err.GetAPIError(s3err.ErrAccessDenied)
+}
+
+// The three calls below write an object, and are not cancelled by a stop. The stop waits for the
+// requests under way, but it cancels their contexts at once, and versitygw gives up on a cancelled
+// one just before it puts the finished object in place (lockObjectPublish in backend/posix/objlock.go).
+
+func (r registeredBucketsOnly) PutObject(ctx context.Context, input s3response.PutObjectInput) (s3response.PutObjectOutput, error) {
+	return r.Backend.PutObject(context.WithoutCancel(ctx), input)
+}
+
+func (r registeredBucketsOnly) CopyObject(ctx context.Context, input s3response.CopyObjectInput) (s3response.CopyObjectOutput, error) {
+	return r.Backend.CopyObject(context.WithoutCancel(ctx), input)
+}
+
+func (r registeredBucketsOnly) CompleteMultipartUpload(ctx context.Context, input *s3.CompleteMultipartUploadInput) (s3response.CompleteMultipartUploadResult, string, error) {
+	return r.Backend.CompleteMultipartUpload(context.WithoutCancel(ctx), input)
 }

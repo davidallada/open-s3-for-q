@@ -25,7 +25,7 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 }
 
 // A stop waits for the transfers under way, and the console answers meanwhile. A change made then
-// is applied like any other: no bucket is closed under the transfer.
+// is applied like any other: no bucket is closed under the transfer, and an upload is stored.
 func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
 	s := newSite(t)
 	folder := s.addBucket("bkt1", "alice")
@@ -34,8 +34,7 @@ func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
 	gw := s.start()
 	browser := gw.adminClient(t)
 
-	// An upload that has sent part of its body holds the stop open. How it ends is not looked at:
-	// versitygw cancels the requests under way when its server shuts down.
+	// An upload that has sent part of its body holds the stop open.
 	signed, err := s3.NewPresignClient(gw.client(key.AccessKey, key.SecretKey)).PresignPutObject(t.Context(),
 		&s3.PutObjectInput{Bucket: aws.String("bkt1"), Key: aws.String("slow")})
 	if err != nil {
@@ -51,12 +50,15 @@ func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
 	// The first half is large enough to leave the client's write buffer.
 	first, second := strings.Repeat("a", 1<<20), "the rest"
 	req.ContentLength = int64(len(first) + len(second))
-	uploaded := make(chan struct{})
+	uploaded := make(chan string, 1)
 	go func() {
-		defer close(uploaded)
-		if resp, err := http.DefaultClient.Do(req); err == nil {
-			resp.Body.Close()
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			uploaded <- err.Error()
+			return
 		}
+		resp.Body.Close()
+		uploaded <- resp.Status
 	}()
 	if _, err := io.WriteString(rest, first); err != nil {
 		t.Fatal(err)
@@ -96,6 +98,11 @@ func TestAChangeWhileStoppingKeepsTheBuckets(t *testing.T) {
 	if _, err := io.WriteString(rest, second); err != nil {
 		t.Fatal(err)
 	}
-	<-uploaded
+	if answer := <-uploaded; answer != "200 OK" {
+		t.Errorf("the upload under way at the stop was answered %q; want 200 OK", answer)
+	}
 	<-stopped
+	if stored, err := os.ReadFile(filepath.Join(folder, "slow")); err != nil || string(stored) != first+second {
+		t.Errorf("the upload under way at the stop left %d bytes, %v; want all %d", len(stored), err, len(first+second))
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/versity/versitygw/auth"
 	"github.com/versity/versitygw/backend"
+	"github.com/versity/versitygw/s3response"
 	"os"
 	"path/filepath"
 	"strings"
@@ -334,5 +335,43 @@ func TestAnOwnerOrPolicyThatCannotBeReadIsWritten(t *testing.T) {
 	}
 	if be.owners != 1 || be.policies != 1 {
 		t.Errorf("wrote the owner %d times and the policy %d times, want once each", be.owners, be.policies)
+	}
+}
+
+// noted remembers whether the context of its last write was cancelled.
+type noted struct {
+	backend.Backend
+	err error
+}
+
+func (n *noted) PutObject(ctx context.Context, _ s3response.PutObjectInput) (s3response.PutObjectOutput, error) {
+	n.err = ctx.Err()
+	return s3response.PutObjectOutput{}, nil
+}
+
+func (n *noted) CopyObject(ctx context.Context, _ s3response.CopyObjectInput) (s3response.CopyObjectOutput, error) {
+	n.err = ctx.Err()
+	return s3response.CopyObjectOutput{}, nil
+}
+
+func (n *noted) CompleteMultipartUpload(ctx context.Context, _ *s3.CompleteMultipartUploadInput) (s3response.CompleteMultipartUploadResult, string, error) {
+	n.err = ctx.Err()
+	return s3response.CompleteMultipartUploadResult{}, "", nil
+}
+
+// A stop cancels the requests under way and waits for them: the ones that store an object do so.
+func TestAStopDoesNotCancelAWrite(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	be := &noted{}
+	r := registeredBucketsOnly{Backend: be}
+	for name, write := range map[string]func(){
+		"PutObject":               func() { r.PutObject(ctx, s3response.PutObjectInput{}) },
+		"CopyObject":              func() { r.CopyObject(ctx, s3response.CopyObjectInput{}) },
+		"CompleteMultipartUpload": func() { r.CompleteMultipartUpload(ctx, nil) },
+	} {
+		if write(); be.err != nil {
+			t.Errorf("%s was given a context with %v", name, be.err)
+		}
 	}
 }
