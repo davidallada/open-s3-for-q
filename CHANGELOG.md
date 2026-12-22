@@ -54,8 +54,9 @@ behavior.
   stayed on disk for good.
 - A bucket cannot get a name in the form of an IP address, such as `192.168.1.10`, any more. The
   console accepted it, but every S3 request to the bucket was refused.
-- A `registry.json` written by hand whose keys lack `access_key` stops the start, with a message.
-  The file was accepted, and the next change saved only one of those keys.
+- A `registry.json` written by hand whose keys lack `access_key`, or have one that differs from
+  the ID they are listed under, stops the start, with a message. The file was accepted, and the
+  next change saved only one of those that lack it.
 - Requests signed with a user's key no longer wait while a change in the console is written to disk.
 - A bucket whose link in the state folder was deleted by hand is served again after 30 seconds. It
   stayed closed until a restart.

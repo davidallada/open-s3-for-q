@@ -168,8 +168,8 @@ func (g *Gateway) Apply(ctx context.Context, current func() registry.State) erro
 			keys[b.Name] = g.keys[b.Name]
 			continue
 		}
-		// Owner and policy are xattrs on the folder, so they outlive us: served without a fresh
-		// write, the folder would have whatever access an earlier run gave. So it is closed.
+		// Owner and policy are xattrs on the folder, so they outlive us: served without the
+		// wanted ones, the folder would have whatever access an earlier run gave. So it is closed.
 		principals, err := setAccess(ctx, g.be, state, b, g.adminKey)
 		if err != nil {
 			closed[b.Name] = err.Error()
