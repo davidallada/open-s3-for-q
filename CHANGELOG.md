@@ -70,6 +70,8 @@ behavior.
   later space left the ones before it saved, but not in effect and not in Activity.
 - Activity names only the spaces a NAS user was not on before. It also named the ones the user was
   already on.
+- Change backup no longer ignores what is typed in "Password again" while "Password" is empty. It
+  said "Backup saved." and kept the old password.
 
 ## [0.5.5] - 2026-12-19
 

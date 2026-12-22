@@ -385,6 +385,22 @@ func TestConsoleChangeBackupWhileItsFolderIsMissing(t *testing.T) {
 	}
 }
 
+// The saved password stays only when both fields are empty. One typed in Password again alone is not
+// ignored: the form is refused under that field, and nothing is saved.
+func TestConsoleChangeBackupWithOnlyPasswordAgain(t *testing.T) {
+	h, reg, history, _, _ := backupForm(t, "bk")
+	saved := *reg.State().Backup
+	fields := url.Values{"set": {"1"}, "folder": {"Vault/bk"}, "keep": {"60"}, "password": {""}, "confirm": {"another passphrase"}}
+	rec := call(t, h, "POST", "/backup", form, strings.NewReader(fields.Encode()))
+	underField := regexp.MustCompile(`id="confirm"[^>]*>\s*<p class="ferr" role="alert">The two passwords differ\. Type the same password in both\.<`)
+	if rec.Code != http.StatusBadRequest || !underField.MatchString(rec.Body.String()) {
+		t.Errorf("Save backup with only Password again = %d, want 400 and why under that field:\n%s", rec.Code, rec.Body)
+	}
+	if *reg.State().Backup != saved || len(history.List()) != 0 {
+		t.Errorf("the refused form saved a change, with %d Activity entries", len(history.List()))
+	}
+}
+
 // A saved folder below a share's top is not among those offered, and is still the one selected.
 func TestConsoleChangeBackupBelowASharesTop(t *testing.T) {
 	h, reg, _, _, _ := backupForm(t, "a/b")

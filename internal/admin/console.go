@@ -984,7 +984,7 @@ func (s *server) checkBackupFolder(state registry.State, share, dir string) erro
 }
 
 // setBackup turns the backup on, or changes it. A refusal about one field is shown under it. On a
-// change, an empty password keeps the one saved.
+// change, two empty password fields keep the one saved.
 func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 	f := r.PostForm
 	at := func(field string, err error) (url.Values, error) {
@@ -994,7 +994,7 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 	was := s.reg.State().Backup
 	password := f.Get("password")
 	switch {
-	case password == "" && was != nil:
+	case password == "" && f.Get("confirm") == "" && was != nil:
 		password = was.Password
 	case password != f.Get("confirm"):
 		return at("confirm", refuse("The two passwords differ. Type the same password in both."))

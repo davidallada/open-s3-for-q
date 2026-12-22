@@ -166,7 +166,8 @@ is not told its install folder; only the service script knows it (`QPKG_ROOT`).
 **Password fields** (Set up backup and Change backup only): "Password" and "Password again", each
 `type="password"` with `autocomplete="new-password"`, and never a `value`, not even after a refused
 form. On Change backup both are marked optional, and the hint says that left empty the password
-stays as it is. The panel has no Show folders button: a GET of the form would put the password in
+stays as it is. It does with both fields empty; with text in either, the rules of a new password
+apply. The panel has no Show folders button: a GET of the form would put the password in
 the URL. Its one folder select lists `<share>` (the whole share) and `<share>/<folder>`, only those
 a backup may go to. On Change backup the saved folder is always in it too, and selected when the
 panel opens; a refused form keeps the folder picked. One of these two that cannot be offered reads
