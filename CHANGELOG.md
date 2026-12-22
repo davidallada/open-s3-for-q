@@ -83,6 +83,9 @@ behavior.
   file. It showed the file of the old folder beside the new folder.
 - The browser loads the console's styles, script and fonts once, not on every page: about 173 KB. It
   still asks on every page whether they changed, so an upgrade's files are used at once.
+- The searches and filters match an item's name, and the path under it. They also matched buttons and
+  states, some of them hidden, so "ad" kept every user under "Add a user". A search no longer finds a
+  row by its other columns, such as a bucket by its state or its space's users.
 
 ## [0.5.5] - 2026-12-19
 

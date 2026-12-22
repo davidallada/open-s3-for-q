@@ -36,14 +36,14 @@
     pager.querySelector('[data-next]').addEventListener('click', function () { page(table, +table.dataset.page + 1); });
   });
 
-  // Filter as you type: rows whose text does not match are left out.
+  // Filter as you type: rows whose name does not match are left out. Activity's rows have none, and match by all their text.
   all('[data-filter]').forEach(function (input) {
     var target = document.getElementById(input.dataset.filter);
     if (!target) return;
     input.addEventListener('input', function () {
       var q = input.value.trim().toLowerCase();
       all('[data-row]', target).forEach(function (r) {
-        var out = q !== '' && r.textContent.toLowerCase().indexOf(q) < 0;
+        var out = q !== '' && (r.querySelector('.name') || r).textContent.toLowerCase().indexOf(q) < 0;
         if (out) r.dataset.out = '1'; else delete r.dataset.out;
         r.hidden = out;
       });

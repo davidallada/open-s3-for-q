@@ -201,6 +201,10 @@ instead (the Buckets page does this when there is no space yet).
 **Page head.** Every page uses `pagehead` (Overview its markup, see Page head): an `h1` that matches the navigation, a one-sentence
 intro, then on the right the primary. One primary per page. A list's search is in its table's card head.
 
+**Search and filter.** They match an item's name (in a table its cell, so the path under it too), and
+not the states, notes and buttons of its row, which many rows share. A row without a name, in
+Activity, is matched whole.
+
 **Row actions.** The name opens the item's panel. At most one other row action, never a
 destructive one (Users keeps "Create key"). Remove and Revoke live only in the item
 panel: Remove in its danger zone, Revoke on the key rows of the user's panel, beside Show secret.
