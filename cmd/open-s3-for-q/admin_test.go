@@ -194,11 +194,18 @@ func TestAdminAPIRefusals(t *testing.T) {
 	browser := gw.adminClient(t)
 	share := t.TempDir()
 	existingShare := s.reg.State().Spaces[0].Path
-	// Folders in the existing space: one that leaves the share through a link, and one inside the bucket's folder.
+	// Folders in the existing space: one that leaves the share through a link, one inside the
+	// bucket's folder, and one that a bucket may have.
 	if err := os.Symlink(share, filepath.Join(existingShare, "way-out")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(existingShare, "folder", "inner"), 0o755); err != nil {
+	for _, dir := range []string{"folder/inner", "free"} {
+		if err := os.Mkdir(filepath.Join(existingShare, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	outside, err := filepath.Rel(existingShare, share)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -223,7 +230,7 @@ func TestAdminAPIRefusals(t *testing.T) {
 		{"space inside a share another S3 app serves", "POST", "/api/v1/spaces", registry.Space{Name: "other", Path: filepath.Join(otherAppShare, "inside")}, 400},
 		{"space whose path is missing", "POST", "/api/v1/spaces", registry.Space{Name: "x", Path: filepath.Join(share, "missing")}, 400},
 		{"bucket whose folder is missing", "POST", "/api/v1/buckets", registry.Bucket{Name: "newbucket", Space: "existing-space", Dir: "missing"}, 400},
-		{"bucket outside its space", "POST", "/api/v1/buckets", registry.Bucket{Name: "newbucket", Space: "existing-space", Dir: "../folder"}, 400},
+		{"bucket outside its space", "POST", "/api/v1/buckets", registry.Bucket{Name: "newbucket", Space: "existing-space", Dir: outside}, 400},
 		{"bucket in an unknown space", "POST", "/api/v1/buckets", registry.Bucket{Name: "newbucket", Space: "nope", Dir: "folder"}, 400},
 		{"bucket folder that is a link out of the share", "POST", "/api/v1/buckets", registry.Bucket{Name: "newbucket", Space: "existing-space", Dir: "way-out"}, 400},
 		{"second bucket on the same folder", "POST", "/api/v1/buckets", registry.Bucket{Name: "newbucket", Space: "existing-space", Dir: "folder"}, 400},
@@ -233,7 +240,7 @@ func TestAdminAPIRefusals(t *testing.T) {
 		{"space around the state directory", "POST", "/api/v1/spaces", registry.Space{Name: "state", Path: filepath.Dir(s.stateDir)}, 400},
 		{"space name that is a path", "POST", "/api/v1/spaces", registry.Space{Name: "a/delete", Path: share}, 400},
 		{"space name with a URL character", "POST", "/api/v1/spaces", registry.Space{Name: "a#b", Path: share}, 400},
-		{"bucket name taken", "POST", "/api/v1/buckets", registry.Bucket{Name: "existing", Space: "existing-space", Dir: "folder"}, 400},
+		{"bucket name taken", "POST", "/api/v1/buckets", registry.Bucket{Name: "existing", Space: "existing-space", Dir: "free"}, 400},
 		{"key for an unknown NAS user", "POST", "/api/v1/keys", map[string]string{"user": "ghost"}, 400},
 		// Ignored, a misspelt "access" would give the key full access.
 		{"unknown field", "POST", "/api/v1/keys", map[string]string{"user": "alice", "acces": "read"}, 400},
