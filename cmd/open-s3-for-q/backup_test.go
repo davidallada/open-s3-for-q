@@ -294,11 +294,15 @@ func TestBackupPasswordIsShownNowhere(t *testing.T) {
 
 	answers := map[string]string{}
 	for _, path := range []string{"/api/v1/state", "/backup", "/backup?set=1", "/backup?set=1&off=1&still=1", "/activity", "/"} {
-		_, answers["GET "+path] = browser.get(path)
+		answers["GET "+path] = browser.page(path)
 	}
 	refused := setUp()
 	refused.Set("keep", "0")
-	_, answers["refused POST /backup"], _ = browser.submit("/backup", refused)
+	status, body, _ := browser.submit("/backup", refused)
+	if status != http.StatusBadRequest {
+		t.Errorf("POST /backup that keeps no backup = %d, want 400", status)
+	}
+	answers["refused POST /backup"] = body
 	for name, body := range answers {
 		if strings.Contains(body, backupPassword) {
 			t.Errorf("%s shows the password:\n%s", name, body)

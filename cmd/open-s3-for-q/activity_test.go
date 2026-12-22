@@ -119,7 +119,9 @@ func TestActivityNamesAKeyWithoutGivingItAway(t *testing.T) {
 	gw := s.start()
 	browser := gw.adminClient(t)
 
-	browser.submit("/keys", url.Values{"key": {"alice"}})
+	if status, _, _ := browser.submit("/keys", url.Values{"key": {"alice"}}); status != http.StatusOK {
+		t.Fatalf("Create key = %d, want 200", status)
+	}
 	browser.must("POST", "/api/v1/keys", map[string]string{"user": "bob", "label": "laptop"}, nil)
 
 	keys := s.saved().Keys
