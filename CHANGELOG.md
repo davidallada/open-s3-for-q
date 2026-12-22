@@ -23,6 +23,9 @@ behavior.
 - Overview shows each S3 address in a card with what a client needs, and the last backup; the first
   run says nothing is served yet. Spaces shows its buckets' state, panels carry icons, and the
   version is at the foot of the navigation.
+- The API refuses `PUT /api/v1/keys/{access_key}/off` without `off`, and
+  `PUT /api/v1/spaces/{name}/users` without `users`, with 400. Such a request turned the key on, or
+  took every user off the space. `"off": false` and `"users": []` still do.
 
 ### Fixed
 

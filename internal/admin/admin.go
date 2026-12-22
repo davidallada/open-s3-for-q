@@ -116,6 +116,9 @@ func New(reg *registry.Registry, nas platform.Platform, stateDir string, apply f
 			if err := read(r, &in); err != nil {
 				return nil, err
 			}
+			if in.Users == nil {
+				return nil, refuse(`The request has no "users". Send the whole list of the space's users; an empty list takes every user off.`)
+			}
 			return nil, s.setSpaceUsers(r.PathValue("name"), in.Users)
 		},
 		"DELETE /api/v1/spaces/{name}": func(r *http.Request) (any, error) {
@@ -168,12 +171,15 @@ func New(reg *registry.Registry, nas platform.Platform, stateDir string, apply f
 		},
 		"PUT /api/v1/keys/{access_key}/off": func(r *http.Request) (any, error) {
 			var in struct {
-				Off bool `json:"off"`
+				Off *bool `json:"off"`
 			}
 			if err := read(r, &in); err != nil {
 				return nil, err
 			}
-			return nil, s.setKeyOff(r.PathValue("access_key"), in.Off)
+			if in.Off == nil {
+				return nil, refuse(`The request has no "off". Send true to turn the key off, or false to turn it on.`)
+			}
+			return nil, s.setKeyOff(r.PathValue("access_key"), *in.Off)
 		},
 		"DELETE /api/v1/keys/{access_key}": func(r *http.Request) (any, error) {
 			return nil, s.revoke(r.PathValue("access_key"))

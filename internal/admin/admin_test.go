@@ -205,3 +205,41 @@ func TestStateDirectoryAwayIsNotABadRequest(t *testing.T) {
 		}
 	}
 }
+
+// A request that leaves out what it sets is refused and changes nothing: a key that is off stays off,
+// and a space keeps its users.
+func TestAPIRequestWithoutItsFieldChangesNothing(t *testing.T) {
+	h, reg, _ := testServer(t, func() error { return nil })
+	if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir(), Users: []string{"alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	key, err := reg.CreateKey("alice", "", registry.FullAccess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.SetKeyOff(key.AccessKey, true); err != nil {
+		t.Fatal(err)
+	}
+	users, off := "/api/v1/spaces/here/users", "/api/v1/keys/"+key.AccessKey+"/off"
+	for path, bodies := range map[string][]string{users: {`{}`, `{"users":null}`}, off: {`{}`, `{"off":null}`}} {
+		for _, body := range bodies {
+			if rec := call(t, h, "PUT", path, "application/json", strings.NewReader(body)); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "The request has no ") {
+				t.Errorf("PUT %s with %s = %d %s, want 400 and what is missing", path, body, rec.Code, rec.Body)
+			}
+		}
+	}
+	st := reg.State()
+	if len(st.Spaces[0].Users) != 1 || !st.Keys[0].Off {
+		t.Errorf("after the refused requests the space's users are %q and the key is off: %v; want alice and true", st.Spaces[0].Users, st.Keys[0].Off)
+	}
+
+	// The empty list and false are values, not missing fields.
+	for path, body := range map[string]string{users: `{"users":[]}`, off: `{"off":false}`} {
+		if rec := call(t, h, "PUT", path, "application/json", strings.NewReader(body)); rec.Code != http.StatusOK {
+			t.Errorf("PUT %s with %s = %d %s, want 200", path, body, rec.Code, rec.Body)
+		}
+	}
+	if st := reg.State(); len(st.Spaces[0].Users) != 0 || st.Keys[0].Off {
+		t.Errorf("after an empty list and false the space's users are %q and the key is off: %v; want none and false", st.Spaces[0].Users, st.Keys[0].Off)
+	}
+}

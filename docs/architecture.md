@@ -235,8 +235,8 @@ Decided with it:
   access; the identity lookup refuses it as an unknown key (`auth.ErrNoSuchUser`, so the client
   gets `InvalidAccessKeyId`) until it is turned on. A client that still presents it still updates
   Last used, which tells the administrator a client has it. API:
-  `PUT /api/v1/keys/{access_key}/off` with `{"off": true}` or `false`; console: Turn off and Turn on
-  on the key's row.
+  `PUT /api/v1/keys/{access_key}/off` with `{"off": true}` or `false`, and 400 without `off`;
+  console: Turn off and Turn on on the key's row.
 - **Prefix grants** only after a test with the clients (HeadBucket sends no prefix, and listing
   needs an `s3:prefix` condition).
 - Public buckets, versioning and object lock stay out of scope (requirements §5). Block Public
@@ -325,6 +325,8 @@ the NAS.
   Only the console adds a user to several spaces at once, removes a user, sets up, changes and turns
   off the backup, shows a key's secret again, and retries the buckets that are not served. The pages
   work without JavaScript; a small script only makes them easier to use.
+- `PUT /api/v1/spaces/{name}/users` takes the whole list, `{"users": ["alice"]}`; `[]` takes every
+  user off. Without `users` it is refused with 400 and changes nothing.
 - **Reached through the NAS's own web server** (the QTS app proxy). The listener is on
   `127.0.0.1`, plain HTTP, and everything is under the path `/open-s3-for-q`. The package asks QTS
   to pass that path on to us (`Use_Proxy`; QTS writes the rule itself in `/etc/app_proxy.conf`).
