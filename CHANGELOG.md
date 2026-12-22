@@ -81,6 +81,8 @@ behavior.
 - "Dismiss" on a message closes only the message. It also closed the panel under it.
 - After a change of the backup folder, the Backup page shows the full path of the last backup's
   file. It showed the file of the old folder beside the new folder.
+- The browser loads the console's styles, script and fonts once, not on every page: about 173 KB. It
+  still asks on every page whether they changed, so an upgrade's files are used at once.
 
 ## [0.5.5] - 2026-12-19
 

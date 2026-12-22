@@ -9,6 +9,7 @@ package admin
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -200,8 +201,16 @@ func New(reg *registry.Registry, nas platform.Platform, stateDir string, apply f
 			respond(w, out, err)
 		})
 	}
-	// The stylesheet and the script hold no data, so they need no session.
-	mux.Handle("GET /static/", http.FileServerFS(files))
+	// The stylesheet and the script hold no data, so they need no session. The browser keeps each file,
+	// but asks every time whether it is still the one here, so it never uses one from before an upgrade.
+	static := http.FileServerFS(files)
+	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
+		if data, err := files.ReadFile(strings.TrimPrefix(r.URL.Path, "/")); err == nil {
+			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		static.ServeHTTP(w, r)
+	})
 	if s.s3.CertFile != "" {
 		mux.HandleFunc("GET /certificate", s.certificate)
 	}

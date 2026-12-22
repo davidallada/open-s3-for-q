@@ -243,3 +243,36 @@ func TestAPIRequestWithoutItsFieldChangesNothing(t *testing.T) {
 		t.Errorf("after an empty list and false the space's users are %q and the key is off: %v; want none and false", st.Spaces[0].Users, st.Keys[0].Off)
 	}
 }
+
+// A static file is sent again only when it is not the one the browser has: the browser asks each time,
+// so an upgrade's files are used at once.
+func TestStaticFilesAreSentOnce(t *testing.T) {
+	h, _, _ := testServer(t, func() error { return nil })
+	get := func(path, etag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", Path+path, nil)
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	etags := map[string]string{}
+	for _, path := range []string{"/static/console.css", "/static/console.js", "/static/fonts/Mulish-Variable.woff2"} {
+		first := get(path, "")
+		etag := first.Header().Get("ETag")
+		if first.Code != http.StatusOK || etag == "" || first.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("GET %s = %d, ETag %q, Cache-Control %q; want 200, an ETag and no-cache", path, first.Code, etag, first.Header().Get("Cache-Control"))
+		}
+		if again := get(path, etag); again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+			t.Errorf("GET %s with its ETag = %d with %d bytes, want 304 with none", path, again.Code, again.Body.Len())
+		}
+		if other := get(path, `"of another version"`); other.Code != http.StatusOK || other.Body.Len() != first.Body.Len() {
+			t.Errorf("GET %s with another version's ETag = %d with %d bytes, want 200 with the file", path, other.Code, other.Body.Len())
+		}
+		etags[etag] = path
+	}
+	if len(etags) != 3 {
+		t.Errorf("three files have the ETags %v, want one each", etags)
+	}
+}

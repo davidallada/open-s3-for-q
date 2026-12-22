@@ -10,6 +10,8 @@ means `internal/admin/static/console.js`.
 ## Constraints every component obeys
 
 - Pages are rendered on the server: Go templates, one stylesheet, one small script, all embedded.
+  The browser keeps the stylesheet, the script and the fonts, and asks on every page whether they
+  changed (an `ETag` of the content, with `no-cache`), so an upgrade never shows old ones.
 - Every action is a link or a form, and works without the script. The script only adds comfort
   (copy, filter, paging, Escape, the panel's fade-out).
 - The content policy is `default-src 'self'` (set in `console`, `internal/admin/console.go`). No inline
