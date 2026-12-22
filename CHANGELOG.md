@@ -24,6 +24,11 @@ behavior.
   run says nothing is served yet. Spaces shows its buckets' state, panels carry icons, and the
   version is at the foot of the navigation.
 
+### Fixed
+
+- A state folder that is a link to another folder is backed up. The backups of one were empty, were
+  reported as written, and replaced the older ones. A backup that would hold no registry now fails.
+
 ## [0.5.5] - 2026-12-19
 
 ### Changed

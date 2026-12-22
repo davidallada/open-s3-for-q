@@ -33,9 +33,15 @@ var WorkFactor int
 //
 // The backup is a tar of the state directory's files and folders, without the
 // gateway's bucket links (buckets/) and registry.WriteFile's temp files,
-// encrypted with b.Password. It is readable by all (mode 0644): it is ciphertext,
+// encrypted with b.Password. stateDir may be a link to the directory. A backup
+// that would hold no registry.json fails, before anything is renamed or deleted. It is readable by all (mode 0644): it is ciphertext,
 // and the account that copies the share off the NAS must read it.
 func Write(stateDir string, b registry.Backup) (string, error) {
+	// WalkDir does not follow a link it starts at, and would find nothing to back up.
+	stateDir, err := filepath.EvalSymlinks(stateDir)
+	if err != nil {
+		return "", err
+	}
 	rcpt, err := age.NewScryptRecipient(b.Password)
 	if err != nil {
 		return "", err
@@ -56,6 +62,7 @@ func Write(stateDir string, b registry.Backup) (string, error) {
 		return "", err
 	}
 	tw := tar.NewWriter(enc)
+	hasRegistry := false
 	err = filepath.WalkDir(stateDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -93,6 +100,7 @@ func Write(stateDir string, b registry.Backup) (string, error) {
 			hdr.Name += "/"
 			return tw.WriteHeader(hdr)
 		}
+		hasRegistry = hasRegistry || hdr.Name == "registry.json"
 		if err := tw.WriteHeader(hdr); err != nil {
 			return err
 		}
@@ -100,6 +108,9 @@ func Write(stateDir string, b registry.Backup) (string, error) {
 		_, err = io.CopyN(tw, f, info.Size())
 		return err
 	})
+	if err == nil && !hasRegistry {
+		err = fmt.Errorf("the state folder %s holds no registry.json, so no backup was written", stateDir)
+	}
 	if err == nil {
 		err = tw.Close()
 	}

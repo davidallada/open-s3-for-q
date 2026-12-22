@@ -267,7 +267,9 @@ password is a secret like the keys': the API's state and the pages leave it out.
 
 - **What:** a tar of every file and folder of the state directory, owned by root with their modes,
   without the bucket links (`buckets/`), temp files and links, encrypted with
-  [age](https://age-encryption.org) and the password (scrypt, age's default work factor).
+  [age](https://age-encryption.org) and the password (scrypt, age's default work factor). A state
+  directory that is itself a link is followed. A backup that would hold no `registry.json` fails:
+  no file is written and no older one is deleted.
 - **When:** at start, after every change saved in the console, and every 24 hours. One that wrote
   no file, as when the share is not mounted yet, is tried again every 30 seconds.
 - **Where:** `<folder>/open-s3-for-q-state-<UTC 20060102T150405Z>.tar.age`, written as a hidden temp
