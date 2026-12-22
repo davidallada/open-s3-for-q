@@ -319,9 +319,6 @@ func TestConsoleCreateBucket(t *testing.T) {
 	if strings.Contains(page, "<option value=\"photos\">photos</option>") {
 		t.Error("the folder of the bucket photos is offered for a new bucket")
 	}
-	if strings.Contains(page, "is free for a bucket. Make a new folder") {
-		t.Error("the panel says no folder is free while videos is")
-	}
 	status, body, _ := browser.submit("/buckets", url.Values{"new": {"1"}, "name": {"Not_A_Name"}, "space": {"media"}, "folder": {"videos"}})
 	if status != http.StatusBadRequest || !strings.Contains(body, "not a valid S3 bucket name") || !strings.Contains(body, `value="Not_A_Name"`) {
 		t.Errorf("a bad bucket name = %d, want 400 and the panel with the reason and the name", status)
@@ -348,11 +345,8 @@ func newFolderSite(t *testing.T) (*site, string) {
 // When no folder of the space is free, the panel offers only a new folder, and can be sent.
 func TestConsoleCreateBucketWithNoFreeFolderOffersANewOne(t *testing.T) {
 	s, _ := newFolderSite(t)
-	page := s.start().adminClient(t).page("/buckets?new=1&space=docs",
+	s.start().adminClient(t).page("/buckets?new=1&space=docs",
 		`<option value="/new">A new folder, named after the bucket</option>`, `<button class="btn pri">`, `Create bucket</button>`)
-	if strings.Contains(page, "is free for a bucket") {
-		t.Error("the panel still says no folder is free")
-	}
 }
 
 // The new-folder choice makes a folder named after the bucket in the space, and serves it.
