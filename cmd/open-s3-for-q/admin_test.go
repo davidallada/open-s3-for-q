@@ -188,6 +188,7 @@ func TestAdminAPINeedsAnAdministrator(t *testing.T) {
 // What the API refuses, and with which status.
 func TestAdminAPIRefusals(t *testing.T) {
 	s := newSite(t)
+	s.nas.SetUser(localUser("alice"))
 	s.addBucket("existing")
 	gw := s.start()
 	browser := gw.adminClient(t)
@@ -234,7 +235,8 @@ func TestAdminAPIRefusals(t *testing.T) {
 		{"space name with a URL character", "POST", "/api/v1/spaces", registry.Space{Name: "a#b", Path: share}, 400},
 		{"bucket name taken", "POST", "/api/v1/buckets", registry.Bucket{Name: "existing", Space: "existing-space", Dir: "folder"}, 400},
 		{"key for an unknown NAS user", "POST", "/api/v1/keys", map[string]string{"user": "ghost"}, 400},
-		{"unknown field", "POST", "/api/v1/keys", map[string]string{"usr": "alice"}, 400},
+		// Ignored, a misspelt "access" would give the key full access.
+		{"unknown field", "POST", "/api/v1/keys", map[string]string{"user": "alice", "acces": "read"}, 400},
 		{"space that still has a bucket", "DELETE", "/api/v1/spaces/existing-space", nil, 400},
 		{"unknown space", "PUT", "/api/v1/spaces/nope/users", map[string][]string{"users": {}}, 404},
 		{"unknown bucket", "DELETE", "/api/v1/buckets/nope", nil, 404},
