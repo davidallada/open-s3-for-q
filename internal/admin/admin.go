@@ -57,8 +57,9 @@ type S3 struct {
 	// CertFile holds the certificate the HTTPS port presents, which the console gives clients as
 	// their CA bundle; empty without TLS.
 	CertFile string
-	// MetricsPort serves Prometheus metrics; empty when they are off.
-	MetricsPort string
+	// MetricsPort serves Prometheus metrics; empty when they are off. MetricsHost is the one
+	// address it is on; empty when it is on them all.
+	MetricsHost, MetricsPort string
 }
 
 type server struct {

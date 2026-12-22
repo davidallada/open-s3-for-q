@@ -378,7 +378,8 @@ machine.
 S1 metrics are on a third listener, plain HTTP, that serves only `GET /metrics` in Prometheus's
 text format, with no login (it holds no secret). It is off unless `-metrics-listen <host:port>` is
 set; the package sets `:7072`, so Prometheus reaches it over the network. The console's Overview
-shows the address, at the NAS's own address like the S3 ones. The numbers come from one fiber middleware
+shows the address: at the host the flag names, or at the NAS's own address, like the S3 ones, when
+it names none. The numbers come from one fiber middleware
 (`internal/metrics`) that the S3 server runs before its routes (`embedgw.Config.S3Options`,
 `s3api.WithMiddleware`). That middleware cannot see the S3 action: versitygw 1.11.0 hands the
 action only to a `metrics.Manager`, which embedgw builds itself from StatsD settings

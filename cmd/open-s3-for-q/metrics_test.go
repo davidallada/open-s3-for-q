@@ -75,10 +75,19 @@ func TestNoMetricsWithoutTheFlag(t *testing.T) {
 	}
 }
 
-// Overview gives the address Prometheus scrapes, at the NAS's own address.
+// Overview gives the address Prometheus scrapes: at the host of -metrics-listen, or at the NAS's own
+// address when the metrics are on every one.
 func TestConsoleShowsTheMetricsAddress(t *testing.T) {
-	s := newSite(t)
-	gw := startGateway(t, s.stateDir, s.nas, "-metrics-listen", freePort)
-	_, port, _ := strings.Cut(gw.listen["-metrics-listen"], ":")
-	gw.adminClient(t).page("/", "http://"+lanAddr+":"+port+"/metrics<")
+	for listen, want := range map[string]string{
+		"127.0.0.1:0": "127.0.0.1:0",
+		":0":          lanAddr + ":0",
+		"0.0.0.0:0":   lanAddr + ":0",
+		"[::]:0":      lanAddr + ":0",
+	} {
+		t.Run(listen, func(t *testing.T) {
+			s := newSite(t)
+			gw := startGateway(t, s.stateDir, s.nas, "-metrics-listen", listen)
+			gw.adminClient(t).page("/", "http://"+want+"/metrics<")
+		})
+	}
 }

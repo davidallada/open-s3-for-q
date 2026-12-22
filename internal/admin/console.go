@@ -437,7 +437,7 @@ func (s *server) fill(r *http.Request, v *view) error {
 			v.HTTPEndpoint = "http://" + net.JoinHostPort(host, s.s3.HTTPPort)
 		}
 		if s.s3.MetricsPort != "" {
-			v.Metrics = "http://" + net.JoinHostPort(host, s.s3.MetricsPort) + "/metrics"
+			v.Metrics = "http://" + net.JoinHostPort(cmp.Or(s.s3.MetricsHost, host), s.s3.MetricsPort) + "/metrics"
 		}
 	}
 	if s.s3.CertFile != "" {
