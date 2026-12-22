@@ -12,7 +12,7 @@
   // Paging: 10 rows at a time, over the rows the search leaves.
   var size = 10;
   function page(table, to) {
-    var pager = table.parentNode.querySelector('[data-pager]');
+    var pager = table.parentNode.querySelector('[data-pager]'), search = document.querySelector('[data-filter="' + table.id + '"]');
     var rows = all('[data-row]', table).filter(function (r) { return !r.dataset.out; });
     var last = Math.max(0, Math.ceil(rows.length / size) - 1);
     var p = Math.min(Math.max(to, 0), last);
@@ -23,7 +23,8 @@
     show(pager, true);
     pager.querySelector('[data-pagetext]').textContent = rows.length
       ? (p * size + 1) + ' to ' + Math.min(rows.length, (p + 1) * size) + ' of ' + rows.length
-      : 'Nothing matches the search';
+      // With nothing searched, only Buckets' space filter leaves a table empty.
+      : search.value.trim() !== '' ? 'Nothing matches the search' : 'No buckets in this space';
     show(pager.querySelector('[data-prev]').parentNode, last > 0);
     pager.querySelector('[data-prev]').disabled = p === 0;
     pager.querySelector('[data-next]').disabled = p === last;

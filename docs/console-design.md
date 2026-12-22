@@ -196,7 +196,9 @@ and the API's texts are the same sentences: `invalid`/`notFound` in `internal/re
 
 **Empty states.** A title that says what is missing ("No buckets yet"), one sentence on what goes
 here, and the one action that fills it. If that action needs something else first, offer that
-instead (the Buckets page does this when there is no space yet).
+instead (the Buckets page does this when there is no space yet). A table that a search leaves empty
+says "Nothing matches the search" in its foot, and one that Buckets' space filter leaves empty "No
+buckets in this space".
 
 **Page head.** Every page uses `pagehead` (Overview its markup, see Page head): an `h1` that matches the navigation, a one-sentence
 intro, then on the right the primary. One primary per page. A list's search is in its table's card head.

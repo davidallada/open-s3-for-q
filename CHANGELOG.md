@@ -86,6 +86,8 @@ behavior.
 - The searches and filters match an item's name, and the path under it. They also matched buttons and
   states, some of them hidden, so "ad" kept every user under "Add a user". A search no longer finds a
   row by its other columns, such as a bucket by its state or its space's users.
+- Buckets says "No buckets in this space" when the space picked has none. It said that nothing
+  matches the search, with nothing searched.
 
 ## [0.5.5] - 2026-12-19
 
