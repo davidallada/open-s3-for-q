@@ -128,7 +128,7 @@ func createBucket(t *testing.T, s *site, client *s3.Client, name string) error {
 func wantOwnedByYou(t *testing.T, err error) {
 	t.Helper()
 	wantCode(t, err, "BucketAlreadyOwnedByYou")
-	if re := (*smithyhttp.ResponseError)(nil); !errors.As(err, &re) || re.HTTPStatusCode() != http.StatusConflict {
+	if re, ok := errors.AsType[*smithyhttp.ResponseError](err); !ok || re.HTTPStatusCode() != http.StatusConflict {
 		t.Errorf("err = %v, want HTTP 409", err)
 	}
 }
