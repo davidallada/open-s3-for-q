@@ -6,9 +6,9 @@
 set -eu
 
 version=${1:?usage: $0 VERSION}
-cfg() { sed -n "s/^$1=\"\(.*\)\"$/\1/p" qpkg/qpkg.cfg; }
-name=$(cfg QPKG_NAME)
-author=$(cfg QPKG_AUTHOR)
+# A shell file, which the QDK sources too.
+# shellcheck source=/dev/null
+. qpkg/qpkg.cfg
 repo=https://github.com/davidallada/open-s3-for-q
 raw=https://raw.githubusercontent.com/davidallada/open-s3-for-q/main
 
@@ -21,22 +21,22 @@ cat <<EOF
 <plugins>
   <cachechk>$(date -u +%Y%m%d%H%M%S)</cachechk>
   <item>
-    <name>$(cfg QPKG_DISPLAY_NAME)</name>
-    <internalName>$name</internalName>
+    <name>$QPKG_DISPLAY_NAME</name>
+    <internalName>$QPKG_NAME</internalName>
     <changeLog>$repo/releases</changeLog>
-    <category>$(cfg QPKG_DISPLAY_NAME)</category>
+    <category>$QPKG_DISPLAY_NAME</category>
     <type>Utilities</type>
-    <icon80>$raw/qpkg/icons/${name}_80.png</icon80>
-    <icon100>$raw/qpkg/icons/${name}_100.png</icon100>
-    <description><![CDATA[$(cfg QPKG_SUMMARY). Serve the files in your shared folders over the S3 API: objects are plain files, so the same data stays reachable over SMB and NFS. Access keys belong to NAS users, and an admin console on the NAS desktop manages spaces, buckets and keys, with ready-made settings for the AWS CLI, rclone and mc. Tested with container registries, PostgreSQL backups, ClickHouse, Kubernetes backups and etcd snapshots. The package is not signed: first turn on "Allow installation and execution of applications without a digital signature" in App Center Settings.]]></description>
-    <fwVersion>$(cfg QTS_MINI_VERSION)</fwVersion>
+    <icon80>$raw/qpkg/icons/${QPKG_NAME}_80.png</icon80>
+    <icon100>$raw/qpkg/icons/${QPKG_NAME}_100.png</icon100>
+    <description><![CDATA[$QPKG_SUMMARY. Serve the files in your shared folders over the S3 API: objects are plain files, so the same data stays reachable over SMB and NFS. Access keys belong to NAS users, and an admin console on the NAS desktop manages spaces, buckets and keys, with ready-made settings for the AWS CLI, rclone and mc. Tested with container registries, PostgreSQL backups, ClickHouse, Kubernetes backups and etcd snapshots. The package is not signed: first turn on "Allow installation and execution of applications without a digital signature" in App Center Settings.]]></description>
+    <fwVersion>$QTS_MINI_VERSION</fwVersion>
     <version>$version</version>
     <platform>
       <platformID>TS-NASX86</platformID>
-      <location>$repo/releases/download/v$version/${name}_${version}_x86_64.qpkg</location>
+      <location>$repo/releases/download/v$version/${QPKG_NAME}_${version}_x86_64.qpkg</location>
     </platform>
-    <maintainer>$author</maintainer>
-    <developer>$author</developer>
+    <maintainer>$QPKG_AUTHOR</maintainer>
+    <developer>$QPKG_AUTHOR</developer>
     <developerLink>$repo</developerLink>
     <forumLink>$repo/issues</forumLink>
     <tutorialLink>$repo#readme</tutorialLink>

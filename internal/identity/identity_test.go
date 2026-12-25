@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/davidallada/open-s3-for-q/internal/platform"
 	"github.com/davidallada/open-s3-for-q/internal/registry"
@@ -89,11 +89,10 @@ func (hungPlatform) LookupUser(ctx context.Context, _ string) (platform.User, er
 }
 
 func TestHungLookupFailsTheRequest(t *testing.T) {
-	old := lookupTimeout
-	lookupTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { lookupTimeout = old })
 	keys, key := registryWithAlice(t)
-	if _, err := New(keys, hungPlatform{}, "").GetUserAccount(key.AccessKey); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want a deadline error, not a wait without end", err)
-	}
+	synctest.Test(t, func(t *testing.T) { // the bubble's clock passes lookupTimeout at once
+		if _, err := New(keys, hungPlatform{}, "").GetUserAccount(key.AccessKey); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("err = %v, want a deadline error, not a wait without end", err)
+		}
+	})
 }

@@ -53,9 +53,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .pad{padding:var(--sp-4)}
 .strong{font-weight:600}
 .bad{color:var(--bad)}.warn{color:var(--warn)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 /* Wide enough for an endpoint address on one line. */
-.grid.about{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px}
 .grid.about .wide{grid-column:1/-1}
 /* Overview's S3 addresses, a card each. */
 .eps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--sp-4)}

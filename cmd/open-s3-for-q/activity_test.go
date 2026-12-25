@@ -40,18 +40,10 @@ func usedKeySite(t *testing.T) (*site, running, registry.Key) {
 }
 
 func TestUsersPageShowsWhenAKeyWasLastUsed(t *testing.T) {
-	s := newSite(t)
-	s.addBucket("bucket1", "alice")
-	used := s.addUser(localUser("alice"))
-	unused, err := s.reg.CreateKey("alice", "spare", registry.FullAccess)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gw := s.start()
-	if err := put(t, gw.client(used.AccessKey, used.SecretKey), "bucket1", "object"); err != nil {
-		t.Fatal(err)
-	}
+	_, gw, used := usedKeySite(t)
 	browser := gw.adminClient(t)
+	var unused registry.Key
+	browser.must("POST", "/api/v1/keys", map[string]string{"user": "alice", "label": "spare"}, &unused)
 
 	page := browser.page("/users?user=alice")
 	if got := lastUsed(t, page, used.AccessKey); !aMinute.MatchString(got) {
