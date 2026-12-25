@@ -19,7 +19,3 @@ indent_size = 4
 
 [Makefile]
 indent_style = tab
-
-[internal/admin/static/fonts/LICENSE.txt]
-end_of_line = crlf
-trim_trailing_whitespace = false

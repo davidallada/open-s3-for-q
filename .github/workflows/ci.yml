@@ -29,7 +29,9 @@ jobs:
           cache: true
           # The first job to finish saves a key's cache, for good. So each job that builds the
           # server has its own key, or one would be left with what the other built.
-          cache-dependency-path: go.sum
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: go mod tidy leaves no diff
@@ -37,8 +39,8 @@ jobs:
       - name: go mod verify
         run: go mod verify
       - run: go vet ./...
-      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - run: go tool -modfile=tools/go.mod staticcheck ./...
+      - run: go tool -modfile=tools/go.mod govulncheck ./...
       - run: go test -race ./...
       # Giving a file to another user needs root, so this one test runs again under sudo.
       # The grep fails the step if the test was skipped.
@@ -48,8 +50,10 @@ jobs:
           sudo /tmp/cmd.test -test.v -test.run '^TestNewFilesBelongToTheUser$' | tee /tmp/ownership.log
           grep -q -- '--- PASS: TestNewFilesBelongToTheUser' /tmp/ownership.log
 
-  # Lints the workflows themselves.
-  workflows:
+  # Feeds random files to the reader of the registry, for a minute; go test ./... runs only its
+  # examples. Not on main: a find by chance must not hold up a release.
+  fuzz:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -61,8 +65,30 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false # it builds one small package
+      # A failure prints its input as a file. Commit that file, and every go test runs it.
+      - name: fuzz the registry reader
+        run: |
+          go test -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s ./internal/registry ||
+            { tail -n +1 internal/registry/testdata/fuzz/FuzzParse/*; exit 1; }
+
+  # Lints the workflows themselves, and looks for secrets. The scan is here because main's ruleset
+  # requires this job, and would not stop a merge on a new one.
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks reads every commit
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
           cache: false # this job builds only actionlint
-      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
+      - run: go tool -modfile=tools/go.mod actionlint .github/workflows/*.yml
       # zizmor comes as its release binary: one file, checked by hash.
       - name: zizmor
         env:
@@ -73,6 +99,19 @@ jobs:
           echo "$ZIZMOR_SHA256  $RUNNER_TEMP/zizmor.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP" zizmor
           "$RUNNER_TEMP/zizmor" --offline .github/
+      # GitHub's own scan looks for the key formats of known providers. This one also finds private
+      # keys and other random-looking keys and passwords. HEAD is the pull request merged into main,
+      # with every commit of both. A secret found here is public already: replace it first. Then, or
+      # for a false alarm, put the fingerprint it prints into .gitleaksignore.
+      - name: gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --log-opts=HEAD
 
   # Builds the QPKG for the NAS, to prove it builds. The file is published only with a
   # release (release.yml), so pull requests leave no artifacts behind.
