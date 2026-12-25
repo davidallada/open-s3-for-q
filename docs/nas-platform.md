@@ -2,7 +2,8 @@
 
 What we know about the QuTS hero platform that the design depends on. Sources: inspection over SSH
 as an administrator account, and live clone tests as a non-root user with Python in a scratch
-directory on a ZFS dataset, on a QuTS hero h6.0.2 NAS. Labels: **observed** = command output on
+directory on a ZFS dataset, on a QuTS hero h6.0.2 NAS; what says h6.0.3 was observed on 2026-12-25,
+after its update. Labels: **observed** = command output on
 the NAS; **tested** = a live test that created files; **inferred** = reasoning, with what would
 confirm it.
 
@@ -10,9 +11,11 @@ confirm it.
 
 - QuTS hero **h6.0.2.3656**, build 20261023 (`/etc/default_config/uLinux.conf`), kernel
   `6.6.32-qnap`, x86_64 (observed).
-- `getcfg System Version` prints `5.6.0` (observed). The two numbers are **inferred** to be the
-  hero release and an internal base version. Use h6.0.2 when a QuTS hero document asks for the
-  firmware version.
+- Since then: QuTS hero **h6.0.3.3696**, build 20261202, kernel `6.6.32-qnap`
+  (`/etc/default_config/uLinux.conf`) (observed, 2026-12-25).
+- `getcfg System Version` prints `5.6.0` (observed, on both). The two numbers are **inferred** to
+  be the hero release and an internal base version. Use the hero release (h6.0.3 now) when a QuTS
+  hero document asks for the firmware version.
 
 ## ZFS
 
@@ -22,6 +25,9 @@ confirm it.
   (observed).
 - Modules: `zfs`, `icp`, `lpl`. Feature-flag pools, 25 flags each, many not in upstream ZFS. There
   is no `zpool upgrade` subcommand (observed).
+- `zfs userspace` and `zfs groupspace` exist. There is no `zfs projectspace` subcommand and no
+  `project*` property (observed on h6.0.3, 2026-12-25). So ZFS accounting cannot give the size of
+  one folder, and a bucket is a folder.
 - Two datasets inspected, one on an SSD pool and one on an HDD pool: `recordsize=128K`, `compression=on`, `dedup=off`, `xattr=on`,
   `acltype=richacl`, `atime=rel`, and the vendor property `fastcopy=on` (observed). No `dnodesize`
   property exists.
@@ -72,16 +78,21 @@ up to 60,000 bytes, kept across rename. Open S3 for Q sets `ForceNoTmpFile` so u
 
 ## Shared folders and user accounts
 
-`ls -l /share`: every shared folder is a symbolic link directly in `/share` with a relative target
+`ls -l /share`: a shared folder is a symbolic link directly in `/share` with a relative target
 `<volume>_DATA/<folder>`, for example `Public -> ZFS2_DATA/Public`. Names can contain spaces.
 `/share` also holds real directories that are not shares (`ZFS2_DATA`, `HDA_DATA`, `NFSv=4`), links
 to hidden folders (a Time Machine target such as `TMBackup -> ZFS531_DATA/.timemachine`), and links
-to cloud mounts whose target is elsewhere. That the links into a `_DATA` directory are exactly the
-NAS's shared folders is inferred, not compared.
+to cloud mounts whose target is elsewhere. The rule of `Shares` (a link to a folder of a `_DATA`
+volume, its name not starting with a dot) was compared with the NAS's own list (`user_cmd -s`) on
+h6.0.3 (observed, 2026-12-25): everything it finds is in that list. The list also has what the rule
+leaves out: a Time Machine folder, cloud mounts, and names that have no link in `/share`.
 
 `getent group everyone` (`/usr/bin/getent`): the group `everyone`, gid 100, lists `admin` and every
-account an administrator made, in the standard group format (`everyone:x:100:admin,...`). System
-accounts (such as `guest` and `httpdusr`) are not members. Domain users are not in it (inferred).
+account an administrator made, in the standard group format (`everyone:x:100:admin,...`). `guest`
+and `httpdusr` are not members. It can hold other accounts all the same: on h6.0.3 it has 24
+members where the NAS's own user list (`user_cmd -u`) has 22, and the other two are a system account
+(uid 34) and an app's own account (uid 307) (observed, 2026-12-25). Domain users are not in it
+(inferred).
 
 ## Tools on the NAS
 
