@@ -9,7 +9,9 @@
 version: 2
 updates:
   - package-ecosystem: "gomod"
-    directory: "/"
+    directories:
+      - "/"
+      - "/tools" # the Go tools CI runs
     schedule:
       interval: "weekly"
       day: "monday"

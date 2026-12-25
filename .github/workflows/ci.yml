@@ -29,7 +29,9 @@ jobs:
           cache: true
           # The first job to finish saves a key's cache, for good. So each job that builds the
           # server has its own key, or one would be left with what the other built.
-          cache-dependency-path: go.sum
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: go mod tidy leaves no diff
@@ -37,8 +39,8 @@ jobs:
       - name: go mod verify
         run: go mod verify
       - run: go vet ./...
-      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - run: go tool -modfile=tools/go.mod staticcheck ./...
+      - run: go tool -modfile=tools/go.mod govulncheck ./...
       - run: go test -race ./...
       # Giving a file to another user needs root, so this one test runs again under sudo.
       # The grep fails the step if the test was skipped.
@@ -62,7 +64,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false # this job builds only actionlint
-      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
+      - run: go tool -modfile=tools/go.mod actionlint .github/workflows/*.yml
       # zizmor comes as its release binary: one file, checked by hash.
       - name: zizmor
         env:
