@@ -37,8 +37,7 @@ type Service struct {
 
 var _ auth.IAMService = (*Service)(nil)
 
-// lookupTimeout is a variable so a test can shorten it.
-var lookupTimeout = 5 * time.Second
+const lookupTimeout = 5 * time.Second
 
 // New returns the service. usedPath is the file that keeps when each key was
 // last used; a missing one is a first start, and an unreadable one loses only
