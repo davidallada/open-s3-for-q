@@ -175,12 +175,13 @@ func loginField(answer, field string) (string, bool) {
 var shareRoot = "/share"
 
 // Shares lists the links in the share root that lead to a folder of a volume.
-// On QuTS hero h6.0.2 (`ls -l /share`) every shared folder is such
+// On QuTS hero h6.0.2 (`ls -l /share`) a shared folder is such
 // a link, with a relative target <volume>_DATA/<folder>, for example
 // "Public -> ZFS2_DATA/Public". The root also holds the volumes' own
 // directories, a Time Machine link to a hidden folder, and links to cloud
-// mounts that lead elsewhere; none of those is a share. That this finds every
-// share is inferred; comparing with the Control Panel's list would confirm it.
+// mounts that lead elsewhere. On h6.0.3, 2026-12-25, one NAS, all this finds is
+// in the NAS's own list (`user_cmd -s`), which also has a Time Machine folder,
+// cloud mounts and names with no link in the share root.
 func (q *QNAP) Shares(context.Context) ([]Share, error) {
 	root, err := filepath.EvalSymlinks(shareRoot)
 	if err != nil {
@@ -213,8 +214,10 @@ func (q *QNAP) Shares(context.Context) ([]Share, error) {
 
 // Accounts lists the members of the group everyone. On QuTS hero h6.0.2
 // (`getent group everyone`) that is admin and every account an
-// administrator made, and none of the system accounts such as guest or
-// httpdusr. Domain users are not in it (inferred).
+// administrator made, without guest or httpdusr. It can hold other accounts:
+// on h6.0.3, 2026-12-25, a system account (uid 34) and an app's own account
+// (uid 307), which the NAS's own user list (`user_cmd -u`) leaves out. Domain
+// users are not in it (inferred).
 func (q *QNAP) Accounts(ctx context.Context) ([]string, error) {
 	out, found, err := getent(ctx, "group", "everyone")
 	if err != nil || !found {
