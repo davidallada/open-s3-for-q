@@ -32,6 +32,13 @@ go tool -modfile=tools/go.mod govulncheck ./...
 go test -race ./...
 ```
 
+The console's script and styles are tested in a headless Chrome. Without `google-chrome` that test is
+skipped, but CI always runs it; `OS3Q_BROWSER` names another Chrome or Chromium:
+
+```sh
+go test -v -run '^TestConsoleInBrowser$' ./cmd/open-s3-for-q
+```
+
 Build the static Linux binary and run the QPKG service script test (`curl`, `openssl`, `python3`):
 
 ```sh
