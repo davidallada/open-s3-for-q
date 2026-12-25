@@ -76,6 +76,27 @@ func (c adminClient) page(path string, want ...string) string {
 	return body
 }
 
+// formPost is a form to post: the path it goes to, and its fields.
+type formPost struct {
+	path   string
+	fields url.Values
+}
+
+// collect loads each of gets, which must answer 200, and posts each of posts, and returns the
+// pages by the request that gave them.
+func (c adminClient) collect(gets []string, posts []formPost) map[string]string {
+	c.t.Helper()
+	pages := map[string]string{}
+	for _, path := range gets {
+		pages["GET "+path] = c.page(path)
+	}
+	for _, post := range posts {
+		_, body, _ := c.submit(post.path, post.fields)
+		pages["POST "+post.path+" "+post.fields.Encode()] = body
+	}
+	return pages
+}
+
 func (c adminClient) state() registry.State {
 	c.t.Helper()
 	var state registry.State
@@ -415,16 +436,11 @@ func TestConsoleCreateBucketInANewFolderRefused(t *testing.T) {
 
 // Adding a user puts it on the ticked spaces, and can go on to its first key.
 func TestConsoleAddUser(t *testing.T) {
-	s, root := consoleSite(t)
-	for _, sp := range []registry.Space{{Name: "one", Path: filepath.Join(root, "Docs")}, {Name: "two", Path: filepath.Join(root, "Media")}} {
-		if err := s.reg.AddSpace(sp); err != nil {
-			t.Fatal(err)
-		}
-	}
+	s, _ := newFolderSite(t)
 	browser := s.start().adminClient(t)
 
 	browser.page("/users?add=1", `value="carol"`)
-	page := browser.done("/users", url.Values{"add": {"1"}, "account": {"carol"}, "spaces": {"one", "two"}, "firstkey": {"1"}})
+	page := browser.done("/users", url.Values{"add": {"1"}, "account": {"carol"}, "spaces": {"docs", "media"}, "firstkey": {"1"}})
 	if !strings.Contains(page, "Create key for carol") {
 		t.Error("adding with a first key does not lead to the Create key panel")
 	}
@@ -433,7 +449,7 @@ func TestConsoleAddUser(t *testing.T) {
 			t.Errorf("space %s lists %v, want carol", sp.Name, sp.Users)
 		}
 	}
-	status, body, _ := browser.submit("/users", url.Values{"add": {"1"}, "name": {"ghost"}, "spaces": {"one"}})
+	status, body, _ := browser.submit("/users", url.Values{"add": {"1"}, "name": {"ghost"}, "spaces": {"docs"}})
 	if status != http.StatusBadRequest || !strings.Contains(body, "No NAS user is named ghost.") || !strings.Contains(body, "Add NAS user") {
 		t.Errorf("adding a name that is not on the NAS = %d, want 400 and the panel with the reason", status)
 	}
@@ -786,29 +802,19 @@ func TestConsoleNoDialogHoldsAField(t *testing.T) {
 	backupOn(t, s, "/nowhere")
 	browser := s.start().adminClient(t)
 
-	pages := map[string]string{}
-	for _, path := range []string{
+	pages := browser.collect([]string{
 		"/backup?set=1", "/backup?set=1&off=1",
 		"/users?add=1", "/users?key=alice", "/users?user=alice", "/users?user=alice&remove=alice", "/users?user=alice&revoke=" + key.AccessKey,
 		"/spaces?new=1", "/spaces?edit=bucket1-space", "/spaces?remove=bucket1-space", "/spaces?edit=bucket1-space&remove=bucket1-space",
 		"/buckets?new=1", "/buckets?edit=bucket1", "/buckets?remove=bucket1", "/buckets?edit=bucket1&remove=bucket1",
-	} {
-		pages["GET "+path] = browser.page(path)
-	}
-	for _, post := range []struct {
-		path   string
-		fields url.Values
-	}{
+	}, []formPost{
 		{"/keys", url.Values{"key": {"alice"}}},
 		{"/keys", url.Values{"key": {"ghost"}}},
 		{"/buckets", url.Values{"new": {"1"}, "name": {"Not_A_Name"}, "space": {"bucket1-space"}}},
 		{"/users", url.Values{"add": {"1"}}},
 		{"/spaces", url.Values{"new": {"1"}}},
 		{"/backup", url.Values{"set": {"1"}}},
-	} {
-		_, body, _ := browser.submit(post.path, post.fields)
-		pages["POST "+post.path+" "+post.fields.Encode()] = body
-	}
+	})
 	field := regexp.MustCompile(`<select|<textarea|<input\b[^>]*>`)
 	for name, body := range pages {
 		classes, texts := containers(body)
@@ -1028,8 +1034,7 @@ func TestConsoleSpeaksOneVocabulary(t *testing.T) {
 	backupOn(t, s, "/nowhere")
 	browser := s.start().adminClient(t)
 
-	pages := map[string]string{}
-	for _, path := range []string{
+	pages := browser.collect([]string{
 		"/", "/?done=retried", "/?done=still-closed", "/about", "/activity",
 		"/users", "/users?add=1", "/users?key=alice", "/users?user=alice", "/users?user=ghost", "/users?user=alice&key=alice&still=1", "/users?user=alice&remove=alice", "/users?user=alice&revoke=" + key.AccessKey,
 		"/users?done=user-added&name=carol", "/users?done=user-removed&name=carol", "/users?done=key-created&name=alice", "/users?done=key-revoked&name=x",
@@ -1038,13 +1043,7 @@ func TestConsoleSpeaksOneVocabulary(t *testing.T) {
 		"/buckets", "/buckets?new=1", "/buckets?edit=bucket1", "/buckets?edit=bucket2", "/buckets?edit=bucket1&remove=bucket1",
 		"/buckets?done=bucket-created&name=x", "/buckets?done=bucket-removed&name=x",
 		"/backup", "/backup?set=1", "/backup?set=1&off=1&still=1", "/backup?done=backup-set", "/backup?done=backup-saved", "/backup?done=backup-off",
-	} {
-		pages["GET "+path] = browser.page(path)
-	}
-	for _, post := range []struct {
-		path   string
-		fields url.Values
-	}{
+	}, []formPost{
 		{"/spaces", url.Values{"new": {"1"}}},
 		{"/spaces", url.Values{"new": {"1"}, "share": {"Docs"}, "name": {"bucket1-space"}}},
 		{"/spaces/remove", url.Values{"remove": {"bucket1-space"}, "edit": {"bucket1-space"}}},
@@ -1056,10 +1055,7 @@ func TestConsoleSpeaksOneVocabulary(t *testing.T) {
 		{"/keys/revoke", url.Values{"revoke": {"AKNOTAKEY"}, "user": {"alice"}}},
 		{"/backup", url.Values{"set": {"1"}}},
 		{"/backup", url.Values{"set": {"1"}, "password": {"short"}, "confirm": {"short"}}},
-	} {
-		_, body, _ := browser.submit(post.path, post.fields)
-		pages["POST "+post.path+" "+post.fields.Encode()] = body
-	}
+	})
 	for name, body := range pages {
 		if old := oldWords.FindAllString(body, -1); old != nil {
 			t.Errorf("%s still says %q", name, old)
