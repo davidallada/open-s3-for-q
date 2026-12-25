@@ -3,7 +3,7 @@ name: release
 # Publishes the package and its SHA256SUMS as assets of the GitHub Release v<QPKG_VER>. Start it
 # with Actions → release → Run workflow on main, which also creates the tag; or push the tag
 # v<QPKG_VER> (for example v0.1.0); or make a release with that tag in GitHub (which pushes the
-# tag). This is the only place a .qpkg is kept.
+# tag). No other workflow keeps a .qpkg.
 on:
   push:
     tags: ['v*']
@@ -12,17 +12,21 @@ on:
 permissions: {}
 
 jobs:
-  release:
+  # Runs this repository's code, its modules and the QDK, so it can only read.
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write # create the tag and the release, or add the package to one made by hand
+      contents: read
       actions: read # find the CI run of the tagged commit
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: the tag must name the version qpkg.cfg builds
+        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -38,10 +42,10 @@ jobs:
               fi
               exit 1
             fi
-            echo "TAG=v$v" >> "$GITHUB_ENV"
+            echo "tag=v$v" >> "$GITHUB_OUTPUT"
           else
             [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "tag $GITHUB_REF_NAME != v$v (qpkg/qpkg.cfg)"; exit 1; }
-            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           fi
       # This job builds without testing, and a tag can be pushed, or a release made in GitHub, at
       # any commit. So publish only a commit that is on main and passed CI there.
@@ -68,10 +72,28 @@ jobs:
           go-version-file: go.mod
           cache: false # a cache another workflow filled must not reach a published package
       - run: scripts/build-qpkg.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: out/*.qpkg
+
+  # The job that can write. It checks out nothing and runs only gh and GitHub's own actions.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the tag and the release, or add the package to one made by hand
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: out
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
           (cd out && sha256sum ./*.qpkg > SHA256SUMS)
           # A release made by hand in GitHub is already there; it only lacks the package. Without
