@@ -30,9 +30,11 @@ func TestDict(t *testing.T) {
 		t.Errorf("dict(title, Spaces, count, 2) = %v, %v; want %v", got, err, want)
 	}
 	for _, args := range [][]any{{"title"}, {"title", "Spaces", "sub"}, {1, "Spaces"}} {
-		if got, err := dict(args...); err == nil {
-			t.Errorf("dict(%v) = %v, want an error", args, got)
-		}
+		t.Run(fmt.Sprint(args...), func(t *testing.T) {
+			if got, err := dict(args...); err == nil {
+				t.Errorf("dict(%v) = %v, want an error", args, got)
+			}
+		})
 	}
 }
 
@@ -49,9 +51,11 @@ func TestSize(t *testing.T) {
 		999_999:             "1.0 MB",
 		9_999_000_000:       "10 GB",
 	} {
-		if got := size(n); got != want {
-			t.Errorf("size(%d) = %q, want %q", n, got, want)
-		}
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			if got := size(n); got != want {
+				t.Errorf("size(%d) = %q, want %q", n, got, want)
+			}
+		})
 	}
 }
 
@@ -71,9 +75,11 @@ func TestConsoleShowsBucketWhoseSpaceIsMissing(t *testing.T) {
 	nas := &platform.Fake{AdminSessions: []string{adminSID}, ShareList: []platform.Share{{Name: "Share", Path: share}}}
 	h, _, _ := testServerOn(t, nas, stateDir, func() error { return nil })
 	for _, p := range pages {
-		if rec := call(t, h, "GET", p.Path, "", nil); rec.Code != http.StatusOK {
-			t.Errorf("GET %s with a bucket whose space is missing = %d, want 200", p.Path, rec.Code)
-		}
+		t.Run(p.Path, func(t *testing.T) {
+			if rec := call(t, h, "GET", p.Path, "", nil); rec.Code != http.StatusOK {
+				t.Errorf("GET %s with a bucket whose space is missing = %d, want 200", p.Path, rec.Code)
+			}
+		})
 	}
 	for path, want := range map[string]string{
 		"/buckets":                  `buckets?edit=orphan">orphan</a>`,
@@ -81,9 +87,11 @@ func TestConsoleShowsBucketWhoseSpaceIsMissing(t *testing.T) {
 		"/buckets?new=1&space=here": ">f</option>",
 		"/backup?set=1":             ">Share/f</option>",
 	} {
-		if rec := call(t, h, "GET", path, "", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
-			t.Errorf("GET %s with a bucket whose space is missing = %d, want 200 and %q:\n%s", path, rec.Code, want, rec.Body)
-		}
+		t.Run(path, func(t *testing.T) {
+			if rec := call(t, h, "GET", path, "", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("GET %s with a bucket whose space is missing = %d, want 200 and %q:\n%s", path, rec.Code, want, rec.Body)
+			}
+		})
 	}
 }
 
@@ -201,13 +209,15 @@ func TestErrorsAreSentences(t *testing.T) {
 		{"Create key", "/keys", form, url.Values{"key": {"alice"}}.Encode()},
 		{"a form that cannot be read", "/users", form, "name=%zz"},
 	} {
-		method := "GET"
-		if tc.body != "" {
-			method = "POST"
-		}
-		if body := call(t, h, method, tc.path, tc.contentType, strings.NewReader(tc.body)).Body.String(); !alert.MatchString(body) {
-			t.Errorf("%s: no error is a sentence:\n%s", tc.why, body)
-		}
+		t.Run(tc.why, func(t *testing.T) {
+			method := "GET"
+			if tc.body != "" {
+				method = "POST"
+			}
+			if body := call(t, h, method, tc.path, tc.contentType, strings.NewReader(tc.body)).Body.String(); !alert.MatchString(body) {
+				t.Errorf("%s: no error is a sentence:\n%s", tc.why, body)
+			}
+		})
 	}
 	req := httptest.NewRequest("GET", Path+"/api/v1/state", nil)
 	rec := httptest.NewRecorder()
@@ -237,23 +247,25 @@ func TestFailedListsAreSentences(t *testing.T) {
 		{"shares", failingLists{shares: failed}, []string{"/spaces?new=1", "/backup?set=1"}, []string{"/spaces", "/backup"}},
 		{"user accounts", failingLists{accounts: failed}, []string{"/spaces?new=1", "/spaces?edit=here", "/users?add=1"}, nil},
 	} {
-		tc.nas.Fake = &platform.Fake{AdminSessions: []string{adminSID}}
-		h, reg, _ := testServerOn(t, tc.nas, t.TempDir(), func() error { return nil })
-		if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir()}); err != nil {
-			t.Fatal(err)
-		}
-		want := `role="alert">The NAS could not list its ` + tc.what + ": " + html.EscapeString(failed.Error()) + ". Try again.<"
-		for _, path := range tc.opened {
-			if rec := call(t, h, "GET", path, "", nil); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
-				t.Errorf("GET %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+		t.Run(tc.what, func(t *testing.T) {
+			tc.nas.Fake = &platform.Fake{AdminSessions: []string{adminSID}}
+			h, reg, _ := testServerOn(t, tc.nas, t.TempDir(), func() error { return nil })
+			if err := reg.AddSpace(registry.Space{Name: "here", Path: t.TempDir()}); err != nil {
+				t.Fatal(err)
 			}
-		}
-		for _, path := range tc.posted {
-			fields := url.Values{"share": {"Docs"}, "folder": {"Docs"}, "password": {"a long password"}, "confirm": {"a long password"}, "keep": {"30"}}
-			if rec := call(t, h, "POST", path, form, strings.NewReader(fields.Encode())); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
-				t.Errorf("POST %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+			want := `role="alert">The NAS could not list its ` + tc.what + ": " + html.EscapeString(failed.Error()) + ". Try again.<"
+			for _, path := range tc.opened {
+				if rec := call(t, h, "GET", path, "", nil); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
+					t.Errorf("GET %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+				}
 			}
-		}
+			for _, path := range tc.posted {
+				fields := url.Values{"share": {"Docs"}, "folder": {"Docs"}, "password": {"a long password"}, "confirm": {"a long password"}, "keep": {"30"}}
+				if rec := call(t, h, "POST", path, form, strings.NewReader(fields.Encode())); rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), want) {
+					t.Errorf("POST %s = %d, want 500 and %q:\n%s", path, rec.Code, want, rec.Body)
+				}
+			}
+		})
 	}
 }
 
@@ -443,10 +455,12 @@ func TestConsoleKeyCreatedIsInLocalTime(t *testing.T) {
 	}
 	h, _, _ := testServerOn(t, &platform.Fake{AdminSessions: []string{adminSID}}, stateDir, func() error { return nil })
 	for _, path := range []string{"/users?user=alice", "/users?user=alice&revoke=AKTEST"} {
-		body := call(t, h, "GET", path, "", nil).Body.String()
-		if got := regexp.MustCompile(`Created [\d-]+`).FindAllString(body, -1); len(got) == 0 || slices.ContainsFunc(got, func(s string) bool { return s != "Created 2026-12-20" }) {
-			t.Errorf("GET %s says %q of a key made at 21:00 on 2026-12-20, want Created 2026-12-20", path, got)
-		}
+		t.Run(path, func(t *testing.T) {
+			body := call(t, h, "GET", path, "", nil).Body.String()
+			if got := regexp.MustCompile(`Created [\d-]+`).FindAllString(body, -1); len(got) == 0 || slices.ContainsFunc(got, func(s string) bool { return s != "Created 2026-12-20" }) {
+				t.Errorf("GET %s says %q of a key made at 21:00 on 2026-12-20, want Created 2026-12-20", path, got)
+			}
+		})
 	}
 }
 
@@ -465,13 +479,15 @@ func TestConsoleCreateKeyMarksOnlyAWrongLabel(t *testing.T) {
 		{"no bucket ticked", "in at least one bucket", url.Values{"key": {"alice"}, "reach": {"some"}}, false},
 		{"a bucket that is gone", "There is no bucket named gone.", url.Values{"key": {"alice"}, "reach": {"some"}, "b.gone": {"read"}}, false},
 	} {
-		rec := call(t, h, "POST", "/keys", form, strings.NewReader(tc.fields.Encode()))
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
-			t.Errorf("Create key with %s = %d, want 400 and %q:\n%s", tc.why, rec.Code, tc.want, rec.Body)
-		}
-		if marked := strings.Contains(rec.Body.String(), `<input class="field err" id="label"`); marked != tc.marked {
-			t.Errorf("Create key with %s marks the label as wrong: %v, want %v", tc.why, marked, tc.marked)
-		}
+		t.Run(tc.why, func(t *testing.T) {
+			rec := call(t, h, "POST", "/keys", form, strings.NewReader(tc.fields.Encode()))
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
+				t.Errorf("Create key with %s = %d, want 400 and %q:\n%s", tc.why, rec.Code, tc.want, rec.Body)
+			}
+			if marked := strings.Contains(rec.Body.String(), `<input class="field err" id="label"`); marked != tc.marked {
+				t.Errorf("Create key with %s marks the label as wrong: %v, want %v", tc.why, marked, tc.marked)
+			}
+		})
 	}
 }
 
@@ -509,13 +525,15 @@ func TestConsoleDismissKeepsThePanel(t *testing.T) {
 		"/users?done=user-removed&name=bob":                  Path + "/users",
 		"/buckets?in=here&done=bucket-removed&name=x":        Path + "/buckets?in=here",
 	} {
-		m := dismiss.FindStringSubmatch(call(t, h, "GET", path, "", nil).Body.String())
-		if m == nil {
-			t.Errorf("GET %s has no Dismiss link", path)
-			continue
-		}
-		if got := html.UnescapeString(m[1]); got != want {
-			t.Errorf("Dismiss on %s leads to %s, want %s", path, got, want)
-		}
+		t.Run(path, func(t *testing.T) {
+			m := dismiss.FindStringSubmatch(call(t, h, "GET", path, "", nil).Body.String())
+			if m == nil {
+				t.Errorf("GET %s has no Dismiss link", path)
+				return
+			}
+			if got := html.UnescapeString(m[1]); got != want {
+				t.Errorf("Dismiss on %s leads to %s, want %s", path, got, want)
+			}
+		})
 	}
 }

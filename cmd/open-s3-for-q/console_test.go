@@ -114,11 +114,14 @@ func TestConsoleNeedsAnAdministrator(t *testing.T) {
 	stranger.sid = ""
 
 	for _, path := range []string{"/", "/users", "/spaces", "/buckets", "/activity", "/backup", "/about", "/buckets?edit=private-bucket"} {
-		status, body := stranger.get(path)
-		if status != http.StatusOK || !strings.Contains(body, "Log in to the NAS") || strings.Contains(body, "private-bucket") || strings.Contains(body, "alice") {
-			t.Errorf("GET %s without a NAS session = %d, want 200 with the hint and nothing of the registry:\n%s", path, status, body)
-		}
-		browser.page(path, `aria-current="page"`)
+		t.Run(path, func(t *testing.T) {
+			browser, stranger := browser.in(t), stranger.in(t)
+			status, body := stranger.get(path)
+			if status != http.StatusOK || !strings.Contains(body, "Log in to the NAS") || strings.Contains(body, "private-bucket") || strings.Contains(body, "alice") {
+				t.Errorf("GET %s without a NAS session = %d, want 200 with the hint and nothing of the registry:\n%s", path, status, body)
+			}
+			browser.page(path, `aria-current="page"`)
+		})
 	}
 	if status, _, _ := stranger.submit("/buckets/remove", url.Values{"remove": {"private-bucket"}}); status != http.StatusUnauthorized {
 		t.Errorf("a form posted without a NAS session = %d, want 401", status)
@@ -151,28 +154,34 @@ func TestConsoleHeadersAndStaticFiles(t *testing.T) {
 		"/spaces", "/spaces?new=1", "/spaces?edit=bucket1-space", "/spaces?remove=bucket1-space",
 		"/buckets", "/buckets?new=1", "/buckets?edit=bucket1", "/buckets?remove=bucket1", "/activity", "/backup", "/backup?set=1", "/about",
 	} {
-		resp, body := browser.send(browser.request("GET", path, nil))
-		if resp.StatusCode != http.StatusOK {
-			t.Errorf("GET %q = %d, want 200", path, resp.StatusCode)
-		}
-		if got := resp.Header.Get("Content-Security-Policy"); got != "default-src 'self'; frame-ancestors 'self'" {
-			t.Errorf("GET %q: Content-Security-Policy = %q", path, got)
-		}
-		if got := resp.Header.Get("Cache-Control"); got != "no-store" {
-			t.Errorf("GET %q: Cache-Control = %q, want no-store", path, got)
-		}
-		if m := inline.FindString(body); m != "" {
-			t.Errorf("GET %q has %q, which the policy blocks", path, m)
-		}
+		t.Run(strings.ReplaceAll(path, key.AccessKey, "KEY"), func(t *testing.T) {
+			browser := browser.in(t)
+			resp, body := browser.send(browser.request("GET", path, nil))
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("GET %q = %d, want 200", path, resp.StatusCode)
+			}
+			if got := resp.Header.Get("Content-Security-Policy"); got != "default-src 'self'; frame-ancestors 'self'" {
+				t.Errorf("GET %q: Content-Security-Policy = %q", path, got)
+			}
+			if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+				t.Errorf("GET %q: Cache-Control = %q, want no-store", path, got)
+			}
+			if m := inline.FindString(body); m != "" {
+				t.Errorf("GET %q has %q, which the policy blocks", path, m)
+			}
+		})
 	}
 
 	stranger := browser
 	stranger.sid = ""
 	for path, wantType := range map[string]string{"/static/console.css": "text/css", "/static/console.js": "text/javascript", "/static/fonts/InstrumentSans-Variable.woff2": "font/woff2"} {
-		resp, _ := stranger.send(stranger.request("GET", path, nil))
-		if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), wantType) {
-			t.Errorf("GET %s = %d %q, want 200 %s", path, resp.StatusCode, resp.Header.Get("Content-Type"), wantType)
-		}
+		t.Run(path, func(t *testing.T) {
+			stranger := stranger.in(t)
+			resp, _ := stranger.send(stranger.request("GET", path, nil))
+			if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), wantType) {
+				t.Errorf("GET %s = %d %q, want 200 %s", path, resp.StatusCode, resp.Header.Get("Content-Type"), wantType)
+			}
+		})
 	}
 }
 
@@ -293,11 +302,14 @@ func TestConsoleRegisterSpaceRefused(t *testing.T) {
 		{"no share picked", url.Values{}, "Pick a share."},
 		{"name that is not one", url.Values{"share": {"Docs"}, "name": {"a/b"}}, "a name is letters"},
 	} {
-		tc.fields.Set("new", "1")
-		status, body, _ := browser.submit("/spaces", tc.fields)
-		if status != http.StatusBadRequest || !strings.Contains(body, `<p class="ferr" role="alert">`) || strings.Count(body, `role="alert"`) != 1 || !strings.Contains(body, tc.want) || !strings.Contains(body, "Register space") {
-			t.Errorf("%s = %d, want 400 and the panel with %q:\n%s", tc.name, status, tc.want, body)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			browser := browser.in(t)
+			tc.fields.Set("new", "1")
+			status, body, _ := browser.submit("/spaces", tc.fields)
+			if status != http.StatusBadRequest || !strings.Contains(body, `<p class="ferr" role="alert">`) || strings.Count(body, `role="alert"`) != 1 || !strings.Contains(body, tc.want) || !strings.Contains(body, "Register space") {
+				t.Errorf("%s = %d, want 400 and the panel with %q:\n%s", tc.name, status, tc.want, body)
+			}
+		})
 	}
 	_, body, _ := browser.submit("/spaces", url.Values{"new": {"1"}, "share": {"Old-S3"}, "name": {"kept"}, "users": {"bob"}})
 	if !strings.Contains(body, `value="kept"`) || !strings.Contains(body, `value="bob" checked`) {
@@ -411,10 +423,13 @@ func TestConsoleCreateBucketInANewFolderRefused(t *testing.T) {
 		{"the name is not a bucket name", "Not_A_Name", "docs", "not a valid S3 bucket name"},
 		{"another bucket has the name", "taken", "docs", "Another bucket has the name taken"},
 	} {
-		status, body, _ := browser.submit("/buckets", url.Values{"new": {"1"}, "name": {tc.name}, "space": {tc.space}, "folder": {"/new"}})
-		if status != http.StatusBadRequest || !strings.Contains(body, tc.want) {
-			t.Errorf("%s = %d, want 400 and %q:\n%s", tc.why, status, tc.want, body)
-		}
+		t.Run(tc.why, func(t *testing.T) {
+			browser := browser.in(t)
+			status, body, _ := browser.submit("/buckets", url.Values{"new": {"1"}, "name": {tc.name}, "space": {tc.space}, "folder": {"/new"}})
+			if status != http.StatusBadRequest || !strings.Contains(body, tc.want) {
+				t.Errorf("%s = %d, want 400 and %q:\n%s", tc.why, status, tc.want, body)
+			}
+		})
 	}
 	if got := browser.state().Buckets; !slices.Equal(got, []registry.Bucket{taken}) {
 		t.Errorf("refused forms registered %+v", got)
@@ -475,9 +490,12 @@ func TestConsoleNewKeySecretShownOnce(t *testing.T) {
 		t.Errorf("PutObject with the key made in the console: %v", err)
 	}
 	for _, path := range []string{"/users", "/users?key=alice", "/users?user=alice", "/users?done=key-created&name=alice", "/"} {
-		if page := browser.page(path); strings.Contains(page, key.SecretKey) {
-			t.Errorf("GET %s shows the secret again", path)
-		}
+		t.Run(path, func(t *testing.T) {
+			browser := browser.in(t)
+			if page := browser.page(path); strings.Contains(page, key.SecretKey) {
+				t.Errorf("GET %s shows the secret again", path)
+			}
+		})
 	}
 	browser.page("/users?user=alice", key.AccessKey, "laptop backups")
 }
@@ -557,9 +575,12 @@ func TestConsoleShowSecretIsOnNoPageLoadedWithGET(t *testing.T) {
 	browser.showSecret(laptop.AccessKey)
 
 	for _, path := range []string{"/users", "/users?user=alice", "/users?user=alice&still=1", "/users?show=" + laptop.AccessKey, "/users?user=alice&revoke=" + laptop.AccessKey + "&still=1", "/users?key=alice", "/activity", "/"} {
-		if page := browser.page(path); strings.Contains(page, unlabelled.SecretKey) || strings.Contains(page, laptop.SecretKey) {
-			t.Errorf("GET %s shows a secret", path)
-		}
+		t.Run(strings.ReplaceAll(path, laptop.AccessKey, "KEY"), func(t *testing.T) {
+			browser := browser.in(t)
+			if page := browser.page(path); strings.Contains(page, unlabelled.SecretKey) || strings.Contains(page, laptop.SecretKey) {
+				t.Errorf("GET %s shows a secret", path)
+			}
+		})
 	}
 }
 
@@ -853,10 +874,12 @@ func TestConsoleFormsArePanels(t *testing.T) {
 		{"Set up backup", browser.page("/backup?set=1"), "Set up backup", "scrim panel"},
 		{"refused Set up backup", refusedBackup, "Set up backup", "scrim panel still"},
 	} {
-		classes, texts := containers(tc.body)
-		if i := slices.IndexFunc(texts, func(text string) bool { return strings.Contains(text, tc.title) }); i < 0 || classes[i] != tc.want {
-			t.Errorf("%s: %q is not in a %q container:\n%s", tc.name, tc.title, tc.want, tc.body)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			classes, texts := containers(tc.body)
+			if i := slices.IndexFunc(texts, func(text string) bool { return strings.Contains(text, tc.title) }); i < 0 || classes[i] != tc.want {
+				t.Errorf("%s: %q is not in a %q container:\n%s", tc.name, tc.title, tc.want, tc.body)
+			}
+		})
 	}
 }
 
@@ -885,9 +908,12 @@ func TestConsoleFormPanelFocusesItsFirstField(t *testing.T) {
 		"/buckets?new=1":   `id="name"`,
 		"/backup?set=1":    `id="password"`,
 	} {
-		if got := autofocused.FindAllString(browser.page(path), -1); len(got) != 1 || !strings.Contains(got[0], first) {
-			t.Errorf("GET %s: autofocus is on %q, want only the first field (%s)", path, got, first)
-		}
+		t.Run(path, func(t *testing.T) {
+			browser := browser.in(t)
+			if got := autofocused.FindAllString(browser.page(path), -1); len(got) != 1 || !strings.Contains(got[0], first) {
+				t.Errorf("GET %s: autofocus is on %q, want only the first field (%s)", path, got, first)
+			}
+		})
 	}
 }
 
@@ -1067,9 +1093,12 @@ func TestConsoleSpeaksOneVocabulary(t *testing.T) {
 func TestConsoleFirstRunSpeaksOneVocabulary(t *testing.T) {
 	browser := newSite(t).start().adminClient(t)
 	for _, path := range []string{"/", "/activity", "/backup"} {
-		if old := oldWords.FindAllString(browser.page(path), -1); old != nil {
-			t.Errorf("GET %s still says %q", path, old)
-		}
+		t.Run(path, func(t *testing.T) {
+			browser := browser.in(t)
+			if old := oldWords.FindAllString(browser.page(path), -1); old != nil {
+				t.Errorf("GET %s still says %q", path, old)
+			}
+		})
 	}
 }
 
@@ -1090,9 +1119,12 @@ func TestConsoleRefusalsSayWhatToDo(t *testing.T) {
 		{"name of another bucket", "/buckets", url.Values{"new": {"1"}, "name": {"bucket1"}, "space": {"docs"}, "folder": {"/new"}}, "Another bucket has the name bucket1. Pick another name."},
 		{"bucket already removed", "/buckets/remove", url.Values{"remove": {"gone"}}, "There is no bucket named gone. It may have been removed already."},
 	} {
-		if _, body, _ := browser.submit(tc.path, tc.fields); !strings.Contains(body, `role="alert">`+tc.want) {
-			t.Errorf("%s: the refusal does not say %q:\n%s", tc.why, tc.want, body)
-		}
+		t.Run(tc.why, func(t *testing.T) {
+			browser := browser.in(t)
+			if _, body, _ := browser.submit(tc.path, tc.fields); !strings.Contains(body, `role="alert">`+tc.want) {
+				t.Errorf("%s: the refusal does not say %q:\n%s", tc.why, tc.want, body)
+			}
+		})
 	}
 }
 

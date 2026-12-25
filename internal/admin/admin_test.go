@@ -79,17 +79,19 @@ func TestFailedSessionCheckIsNotShown(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	h := New(nil, failingSessions{&platform.Fake{}}, t.TempDir(), nil, nil, nil, nil, nil, nil, S3{})
 	for _, path := range []string{"/api/v1/state", "/"} {
-		logged.Reset()
-		req := httptest.NewRequest(http.MethodGet, Path+path, nil)
-		req.AddCookie(&http.Cookie{Name: "NAS_SID", Value: "sid"})
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "stderr-detail") {
-			t.Errorf("GET %s = %d with the login program's error in the body; want 500 without it:\n%s", path, rec.Code, rec.Body)
-		}
-		if !strings.Contains(logged.String(), "stderr-detail") {
-			t.Errorf("GET %s did not log the login program's error; log: %q", path, logged.String())
-		}
+		t.Run(path, func(t *testing.T) {
+			logged.Reset()
+			req := httptest.NewRequest(http.MethodGet, Path+path, nil)
+			req.AddCookie(&http.Cookie{Name: "NAS_SID", Value: "sid"})
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "stderr-detail") {
+				t.Errorf("GET %s = %d with the login program's error in the body; want 500 without it:\n%s", path, rec.Code, rec.Body)
+			}
+			if !strings.Contains(logged.String(), "stderr-detail") {
+				t.Errorf("GET %s did not log the login program's error; log: %q", path, logged.String())
+			}
+		})
 	}
 }
 
@@ -171,9 +173,11 @@ func TestAPIBodyOverTheCapIsTooLargeAndTrailingDataIsRefused(t *testing.T) {
 		{"a second JSON value", `{"user":"alice"}{"user":"alice"}`, http.StatusBadRequest},
 		{"trailing garbage", `{"user":"alice"} x`, http.StatusBadRequest},
 	} {
-		if rec := call(t, h, "POST", "/api/v1/keys", "application/json", strings.NewReader(c.body)); rec.Code != c.want {
-			t.Errorf("POST /api/v1/keys with %s = %d %s, want %d", c.name, rec.Code, rec.Body, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			if rec := call(t, h, "POST", "/api/v1/keys", "application/json", strings.NewReader(c.body)); rec.Code != c.want {
+				t.Errorf("POST /api/v1/keys with %s = %d %s, want %d", c.name, rec.Code, rec.Body, c.want)
+			}
+		})
 	}
 	if keys := reg.State().Keys; len(keys) != 0 {
 		t.Errorf("refused bodies saved %d keys, want none", len(keys))
@@ -200,9 +204,11 @@ func TestStateDirectoryAwayIsNotABadRequest(t *testing.T) {
 		{"/api/v1/buckets", "application/json", `{"name":"new","space":"here","dir":"f"}`},
 		{"/backup", form, url.Values{"folder": {"Share/f"}, "password": {"a long password"}, "confirm": {"a long password"}, "keep": {"30"}}.Encode()},
 	} {
-		if rec := call(t, h, "POST", c.path, c.contentType, strings.NewReader(c.body)); rec.Code != http.StatusInternalServerError {
-			t.Errorf("POST %s while the state directory is away = %d, want 500:\n%s", c.path, rec.Code, rec.Body)
-		}
+		t.Run(c.path, func(t *testing.T) {
+			if rec := call(t, h, "POST", c.path, c.contentType, strings.NewReader(c.body)); rec.Code != http.StatusInternalServerError {
+				t.Errorf("POST %s while the state directory is away = %d, want 500:\n%s", c.path, rec.Code, rec.Body)
+			}
+		})
 	}
 }
 
@@ -223,9 +229,11 @@ func TestAPIRequestWithoutItsFieldChangesNothing(t *testing.T) {
 	users, off := "/api/v1/spaces/here/users", "/api/v1/keys/"+key.AccessKey+"/off"
 	for path, bodies := range map[string][]string{users: {`{}`, `{"users":null}`}, off: {`{}`, `{"off":null}`}} {
 		for _, body := range bodies {
-			if rec := call(t, h, "PUT", path, "application/json", strings.NewReader(body)); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "The request has no ") {
-				t.Errorf("PUT %s with %s = %d %s, want 400 and what is missing", path, body, rec.Code, rec.Body)
-			}
+			t.Run(filepath.Base(path)+" "+body, func(t *testing.T) {
+				if rec := call(t, h, "PUT", path, "application/json", strings.NewReader(body)); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "The request has no ") {
+					t.Errorf("PUT %s with %s = %d %s, want 400 and what is missing", path, body, rec.Code, rec.Body)
+				}
+			})
 		}
 	}
 	st := reg.State()

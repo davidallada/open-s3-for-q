@@ -53,9 +53,11 @@ func TestGetUserAccount(t *testing.T) {
 
 	// The gateway compares with ==, so the sentinel must come back unwrapped.
 	for name, access := range map[string]string{"unknown key": "NOSUCHKEY", "key of a removed user": goneKey.AccessKey} {
-		if _, err := s.GetUserAccount(access); err != auth.ErrNoSuchUser {
-			t.Errorf("%s: err = %v, want exactly auth.ErrNoSuchUser", name, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			if _, err := s.GetUserAccount(access); err != auth.ErrNoSuchUser {
+				t.Errorf("%s: err = %v, want exactly auth.ErrNoSuchUser", name, err)
+			}
+		})
 	}
 
 	users.RemoveUser("alice")

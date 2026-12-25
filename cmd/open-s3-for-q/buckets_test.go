@@ -94,10 +94,12 @@ func TestBucketAdministrationIsRefused(t *testing.T) {
 	ctx := t.Context()
 
 	for name, client := range map[string]*s3.Client{"administrator": root, "alice": alice} {
-		_, err := client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String("bucket-a")})
-		if err == nil {
-			t.Errorf("%s deleted a bucket over S3", name)
-		}
+		t.Run(name, func(t *testing.T) {
+			_, err := client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String("bucket-a")})
+			if err == nil {
+				t.Errorf("%s deleted a bucket over S3", name)
+			}
+		})
 	}
 	_, err := alice.PutBucketPolicy(ctx, &s3.PutBucketPolicyInput{Bucket: aws.String("bucket-a"),
 		Policy: aws.String(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:*","Resource":"arn:aws:s3:::bucket-a/*"}]}`)})

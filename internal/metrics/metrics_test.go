@@ -1,6 +1,9 @@
 package metrics
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestKindOfPath(t *testing.T) {
 	tests := []struct{ path, want string }{
@@ -12,8 +15,10 @@ func TestKindOfPath(t *testing.T) {
 		{"/b/dir/", "object"},
 	}
 	for _, tc := range tests {
-		if got := kind(tc.path); got != tc.want {
-			t.Errorf("kind(%q) = %q, want %q", tc.path, got, tc.want)
-		}
+		t.Run(strings.ReplaceAll(tc.path, "/", ":"), func(t *testing.T) {
+			if got := kind(tc.path); got != tc.want {
+				t.Errorf("kind(%q) = %q, want %q", tc.path, got, tc.want)
+			}
+		})
 	}
 }
