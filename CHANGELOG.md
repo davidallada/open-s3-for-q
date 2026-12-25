@@ -26,9 +26,19 @@ behavior.
 - The API refuses `PUT /api/v1/keys/{access_key}/off` without `off`, and
   `PUT /api/v1/spaces/{name}/users` without `users`, with 400. Such a request turned the key on, or
   took every user off the space. `"off": false` and `"users": []` still do.
+- Embedded versitygw is `v1.12.1-0.20261222183717-6f58b3727b49` (main), for the fix of
+  `UploadPartCopy` below.
 
 ### Fixed
 
+- An object put together from ranges of another object (`UploadPartCopy`), in an upload that names
+  the checksum algorithm its source has, gets its own checksum and ETag
+  ([versitygw #2729](https://github.com/versity/versitygw/issues/2729)). It got wrong ones, made
+  from the source's checksum: the bytes were right, but a client that checks them, as the AWS SDKs
+  do, refused the download. From a source that was a multipart upload with a checksum of its parts'
+  checksums, the copy was refused. Copies that name no algorithm, as a container registry's, were
+  always right. An object stored with a wrong checksum keeps it: copy it to a new key to get a right
+  one.
 - A state folder that is a link to another folder is backed up. The backups of one were empty, were
   reported as written, and replaced the older ones. A backup that would hold no registry now fails.
 - Change backup no longer moves the backup to another folder while the saved one is missing. The

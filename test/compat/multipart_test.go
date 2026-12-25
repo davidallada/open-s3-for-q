@@ -2,8 +2,14 @@ package compat
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
+	"hash/crc64"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -16,17 +22,24 @@ type multipart struct {
 	t     *testing.T
 	key   string
 	id    *string
-	etags map[int32]*string
+	parts map[int32]types.CompletedPart
 	done  bool
 }
 
 func newMultipart(t *testing.T, key string) *multipart {
 	t.Helper()
-	out, err := client.CreateMultipartUpload(t.Context(), &s3.CreateMultipartUploadInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+	return newChecksumMultipart(t, key, "", "")
+}
+
+// newChecksumMultipart starts an upload whose parts and object get this kind of checksum; empty
+// values leave the headers out.
+func newChecksumMultipart(t *testing.T, key string, alg types.ChecksumAlgorithm, kind types.ChecksumType) *multipart {
+	t.Helper()
+	out, err := client.CreateMultipartUpload(t.Context(), &s3.CreateMultipartUploadInput{Bucket: aws.String(bucket), Key: aws.String(key), ChecksumAlgorithm: alg, ChecksumType: kind})
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &multipart{t: t, key: key, id: out.UploadId, etags: map[int32]*string{}}
+	m := &multipart{t: t, key: key, id: out.UploadId, parts: map[int32]types.CompletedPart{}}
 	// A failed test would leave its staged parts on a remote server, where no listing shows them.
 	t.Cleanup(func() {
 		if m.done {
@@ -48,7 +61,7 @@ func (m *multipart) upload(n int32, body []byte) {
 	if err != nil {
 		m.t.Fatalf("UploadPart %d: %v", n, err)
 	}
-	m.etags[n] = out.ETag
+	m.parts[n] = types.CompletedPart{PartNumber: aws.Int32(n), ETag: out.ETag}
 }
 
 // copyRange fills part n with bytes [from, to) of another object.
@@ -61,14 +74,15 @@ func (m *multipart) copyRange(n int32, source string, from, to int) {
 	if err != nil {
 		m.t.Fatalf("UploadPartCopy %d: %v", n, err)
 	}
-	m.etags[n] = out.CopyPartResult.ETag
+	r := out.CopyPartResult
+	m.parts[n] = types.CompletedPart{PartNumber: aws.Int32(n), ETag: r.ETag, ChecksumCRC32: r.ChecksumCRC32, ChecksumCRC64NVME: r.ChecksumCRC64NVME, ChecksumSHA256: r.ChecksumSHA256}
 }
 
 func (m *multipart) complete() {
 	m.t.Helper()
 	var parts []types.CompletedPart
-	for n := int32(1); n <= int32(len(m.etags)); n++ {
-		parts = append(parts, types.CompletedPart{PartNumber: aws.Int32(n), ETag: m.etags[n]})
+	for n := int32(1); n <= int32(len(m.parts)); n++ {
+		parts = append(parts, m.parts[n])
 	}
 	_, err := client.CompleteMultipartUpload(m.t.Context(), &s3.CompleteMultipartUploadInput{
 		Bucket: aws.String(bucket), Key: aws.String(m.key), UploadId: m.id,
@@ -139,6 +153,91 @@ func TestUploadPartCopyNonUniformRanges(t *testing.T) {
 	m.copyRange(2, "copy-source-mixed", 6*mib, 11*mib+12345) // re-uploaded part
 	m.complete()
 	assertObject(t, "copy-mixed", source)
+}
+
+// R2, R3: a part copied from a range has the checksum of that range, not the one stored with its
+// source (versitygw issue 2729), so the finished object's checksum and ETag are those of its bytes.
+func TestUploadPartCopyRangeChecksums(t *testing.T) {
+	const crc32Alg, crc64Alg, sha256Alg = types.ChecksumAlgorithmCrc32, types.ChecksumAlgorithmCrc64nvme, types.ChecksumAlgorithmSha256
+	digest := func(alg types.ChecksumAlgorithm, b []byte) []byte {
+		switch alg {
+		case crc32Alg:
+			return binary.BigEndian.AppendUint32(nil, crc32.ChecksumIEEE(b))
+		case crc64Alg:
+			return binary.BigEndian.AppendUint64(nil, crc64.Checksum(b, crc64.MakeTable(0x9a6c9329ac4bc9b5)))
+		}
+		sum := sha256.Sum256(b)
+		return sum[:]
+	}
+	b64 := base64.StdEncoding.EncodeToString
+
+	const half = 5 * mib // the smallest a part before the last may be
+	data := randomBytes(t, half+12345)
+	halves := [][]byte{data[:half], data[half:]}
+	for _, alg := range []types.ChecksumAlgorithm{crc32Alg, crc64Alg, sha256Alg} {
+		_, err := client.PutObject(t.Context(), &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String("copy-source-" + string(alg)), Body: bytes.NewReader(data), ChecksumAlgorithm: alg})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A source that was a multipart upload itself: its checksum is one of its parts' checksums. Its
+	// parts come from an object with another algorithm, so issue 2729 does not reach them.
+	m := newChecksumMultipart(t, "copy-source-CRC32-parts", crc32Alg, types.ChecksumTypeComposite)
+	m.copyRange(1, "copy-source-CRC64NVME", 0, half)
+	m.copyRange(2, "copy-source-CRC64NVME", half, len(data))
+	m.complete()
+
+	for _, tc := range []struct {
+		source string
+		upload types.ChecksumAlgorithm
+		kind   types.ChecksumType
+	}{
+		{"CRC64NVME", crc64Alg, types.ChecksumTypeFullObject},
+		{"CRC32", crc32Alg, types.ChecksumTypeFullObject},
+		{"CRC32", crc64Alg, types.ChecksumTypeFullObject},
+		{"SHA256", sha256Alg, types.ChecksumTypeComposite},
+		{"CRC32-parts", crc32Alg, types.ChecksumTypeComposite},
+		// As a container registry copies: an upload that names no algorithm gets a CRC64NVME.
+		{"CRC64NVME", "", ""},
+		{"CRC32", "", ""},
+	} {
+		t.Run(fmt.Sprintf("%s to %s", tc.source, cmp.Or(tc.upload, "none")), func(t *testing.T) {
+			key := fmt.Sprintf("copy-checksum-%s-%s", tc.source, tc.upload)
+			m := newChecksumMultipart(t, key, tc.upload, tc.kind)
+			m.copyRange(1, "copy-source-"+tc.source, 0, half)
+			m.copyRange(2, "copy-source-"+tc.source, half, len(data))
+			var digests []byte
+			for i, body := range halves {
+				want := ""
+				if tc.upload != "" {
+					digests = append(digests, digest(tc.upload, body)...)
+					want = b64(digest(tc.upload, body))
+				}
+				p := m.parts[int32(i+1)]
+				if got := aws.ToString(cmp.Or(p.ChecksumCRC32, p.ChecksumCRC64NVME, p.ChecksumSHA256)); got != want {
+					t.Errorf("part %d: checksum %q, want %q", i+1, got, want)
+				}
+			}
+			m.complete()
+
+			alg := cmp.Or(tc.upload, crc64Alg)
+			want := b64(digest(alg, data))
+			if tc.kind == types.ChecksumTypeComposite {
+				want = b64(digest(alg, digests)) + "-2"
+			}
+			head, err := client.HeadObject(t.Context(), &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String(key), ChecksumMode: types.ChecksumModeEnabled})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := aws.ToString(cmp.Or(head.ChecksumCRC32, head.ChecksumCRC64NVME, head.ChecksumSHA256)); got != want {
+				t.Errorf("object checksum %q, want %q", got, want)
+			}
+			if got, want := aws.ToString(head.ETag), fmt.Sprintf(`"%s-%s"`, alg, want); got != want {
+				t.Errorf("ETag %s, want %s", got, want)
+			}
+			assertObject(t, key, data)
+		})
+	}
 }
 
 func putSource(t *testing.T, key string, body []byte) {
