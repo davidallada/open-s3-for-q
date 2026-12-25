@@ -50,6 +50,28 @@ jobs:
           sudo /tmp/cmd.test -test.v -test.run '^TestNewFilesBelongToTheUser$' | tee /tmp/ownership.log
           grep -q -- '--- PASS: TestNewFilesBelongToTheUser' /tmp/ownership.log
 
+  # Feeds random files to the reader of the registry, for a minute; go test ./... runs only its
+  # examples. Not on main: a find by chance must not hold up a release.
+  fuzz:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # it builds one small package
+      # A failure prints its input as a file. Commit that file, and every go test runs it.
+      - name: fuzz the registry reader
+        run: |
+          go test -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s ./internal/registry ||
+            { tail -n +1 internal/registry/testdata/fuzz/FuzzParse/*; exit 1; }
+
   # Lints the workflows themselves, and looks for secrets. The scan is here because main's ruleset
   # requires this job, and would not stop a merge on a new one.
   workflows:
