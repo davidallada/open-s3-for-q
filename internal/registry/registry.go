@@ -543,7 +543,7 @@ func (r *Registry) AddBucket(b Bucket) error {
 		return invalid("The folder %s is not inside the space. Pick a folder in it.", b.Dir)
 	}
 	return r.change(func(s *State) error {
-		if slices.ContainsFunc(s.Buckets, func(o Bucket) bool { return o.Name == b.Name }) {
+		if _, taken := s.Bucket(b.Name); taken {
 			return invalid("Another bucket has the name %s. Pick another name.", b.Name)
 		}
 		if _, ok := s.Space(b.Space); !ok {
