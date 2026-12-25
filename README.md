@@ -98,6 +98,7 @@ the checks CI runs, and how to run the server and the console off the NAS.
 - [NAS platform](docs/nas-platform.md): firmware, ZFS, file cloning, tools on the NAS
 - [Console design](docs/console-design.md): the admin console's components and words
 - [Backup and restore](docs/backup-and-restore.md): back up the app's state and restore it
+- [Move clients from another S3 store](docs/migration.md): one client at a time, with a way back
 
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
 Changes: [CHANGELOG.md](CHANGELOG.md).

@@ -12,6 +12,8 @@ behavior.
 - The HTTPS address card on Overview downloads the certificate, as the CA bundle a client needs, so
   it no longer has to be copied off the NAS over ssh. Overview shows the Prometheus metrics address
   when metrics are on.
+- A guide to move clients from another S3 store one at a time, with a way back
+  ([docs/migration.md](docs/migration.md)).
 
 ### Changed
 
