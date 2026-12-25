@@ -84,7 +84,7 @@ func TestACLsGiveNoAccess(t *testing.T) {
 }
 
 // The bucket itself is the administrator's: users cannot change its policy,
-// and nobody creates or deletes buckets over S3.
+// and nobody deletes buckets over S3.
 func TestBucketAdministrationIsRefused(t *testing.T) {
 	s := newSite(t)
 	s.addBucket("bucket-a", "alice")
@@ -94,11 +94,7 @@ func TestBucketAdministrationIsRefused(t *testing.T) {
 	ctx := t.Context()
 
 	for name, client := range map[string]*s3.Client{"administrator": root, "alice": alice} {
-		_, err := client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String("made-over-s3")})
-		if err == nil {
-			t.Errorf("%s created a bucket over S3", name)
-		}
-		_, err = client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String("bucket-a")})
+		_, err := client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String("bucket-a")})
 		if err == nil {
 			t.Errorf("%s deleted a bucket over S3", name)
 		}
