@@ -142,8 +142,10 @@ with the badge **Not served** and the reason `its folder <path> is missing`, and
 - bring the share back at the same path (restore it, or make it with the same name on the same
   volume), then press **Retry** on the Buckets page; or
 - if the files are now somewhere else: remove the bucket in its panel (its files are not touched),
-  register the space again on the new share with the same users, and create the bucket on its
-  folder with the same name. Its users' keys keep working.
+  register the new share as a space with the same users (under another name, or remove the old space
+  first, once it has no buckets), and create the bucket on its folder with the same name. Keys with
+  access to every bucket of their spaces keep working. A key limited to named buckets has lost this
+  one: give it again with **Access** on the key's row.
 
 ## 6. What the extract command does
 
