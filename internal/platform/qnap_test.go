@@ -32,9 +32,11 @@ func TestQNAPLookupUser(t *testing.T) {
 
 	// Names that are not users, including a uid, which getent would resolve.
 	for _, name := range []string{"no-such-user-for-open-s3-for-q", strconv.Itoa(os.Getuid()), "", "-s", "a:b"} {
-		if _, err := q.LookupUser(t.Context(), name); !errors.Is(err, ErrUserNotFound) {
-			t.Errorf("LookupUser(%q) err = %v, want ErrUserNotFound", name, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			if _, err := q.LookupUser(t.Context(), name); !errors.Is(err, ErrUserNotFound) {
+				t.Errorf("LookupUser(%q) err = %v, want ErrUserNotFound", name, err)
+			}
+		})
 	}
 }
 
@@ -117,10 +119,12 @@ func TestGroupMembers(t *testing.T) {
 		"everyone:x:100:admin,carol,bob":   {"admin", "bob", "carol"},
 		"everyone:x:100:\n":                nil,
 	} {
-		got, err := groupMembers(line)
-		if err != nil || !slices.Equal(got, want) {
-			t.Errorf("groupMembers(%q) = %q, %v; want %q", line, got, err, want)
-		}
+		t.Run(strings.TrimSpace(line), func(t *testing.T) {
+			got, err := groupMembers(line)
+			if err != nil || !slices.Equal(got, want) {
+				t.Errorf("groupMembers(%q) = %q, %v; want %q", line, got, err, want)
+			}
+		})
 	}
 	if _, err := groupMembers("not a group line"); err == nil {
 		t.Error("groupMembers accepted a line that is not a group")
@@ -165,9 +169,11 @@ func TestWritableExports(t *testing.T) {
 		"/share/ZFS1_DATA/media2":       false, // only shares a prefix of the name
 		"/share/ZFS2_DATA/read only":    false,
 	} {
-		if got, err := (&QNAP{}).WritableOverNFS(dir); err != nil || got != want {
-			t.Errorf("%s: WritableOverNFS = %v, %v; want %v", dir, got, err, want)
-		}
+		t.Run(dir, func(t *testing.T) {
+			if got, err := (&QNAP{}).WritableOverNFS(dir); err != nil || got != want {
+				t.Errorf("%s: WritableOverNFS = %v, %v; want %v", dir, got, err, want)
+			}
+		})
 	}
 }
 
@@ -215,10 +221,12 @@ func TestQNAPAdminSession(t *testing.T) {
 		{"the program is not root", "nonroot", false, true},
 		{"an answer without the field", "empty", false, true},
 	} {
-		got, err := q.AdminSession(t.Context(), tc.sid)
-		if got != tc.want || (err != nil) != tc.wantErr {
-			t.Errorf("%s: AdminSession = %v, %v; want %v, error %v", tc.name, got, err, tc.want, tc.wantErr)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := q.AdminSession(t.Context(), tc.sid)
+			if got != tc.want || (err != nil) != tc.wantErr {
+				t.Errorf("%s: AdminSession = %v, %v; want %v, error %v", tc.name, got, err, tc.want, tc.wantErr)
+			}
+		})
 	}
 
 	if _, err := q.AdminSession(t.Context(), "crash"); err == nil || !strings.Contains(err.Error(), "database is locked") {
