@@ -1,5 +1,3 @@
 * text=auto eol=lf
 *.png binary
 go.sum linguist-generated=true
-# Vendored as published, with CRLF line ends.
-internal/admin/static/fonts/LICENSE.txt -text
