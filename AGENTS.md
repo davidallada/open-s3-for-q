@@ -7,12 +7,13 @@ users, and how to install it: [README.md](README.md).
 
 ## Build and test
 
-Go 1.27 (the version in `go.mod`). CI (`.github/workflows/ci.yml`) runs exactly these; run them
-before you push:
+Go 1.27 (the version in `go.mod`). CI (`.github/workflows/ci.yml`) runs these, and lints the
+workflows and shell scripts; run these before you push:
 
 ```sh
 gofmt -l .                      # must print nothing
 go mod tidy && git diff --exit-code -- go.mod go.sum
+go mod verify
 go vet ./...
 go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
@@ -31,7 +32,7 @@ The key must have access to a bucket named `compat`; the tests leave their objec
 
 To measure speed, the same package times one stream of each data operation and logs MiB/s:
 `OS3Q_COMPAT_THROUGHPUT_MIB=1024 go test -v -run '^TestThroughput$' ./test/compat`, locally or with
-the `OS3Q_COMPAT_ENDPOINT` settings above against the NAS. It leaves about six times that size
+the `OS3Q_COMPAT_ENDPOINT` settings above against the NAS. It leaves about five times that size
 under `throughput/` in the bucket. Where the server's CPU goes: `-pprof-listen`
 (docs/architecture.md §8).
 

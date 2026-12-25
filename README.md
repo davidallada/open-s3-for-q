@@ -59,7 +59,7 @@ says where the state is and how to delete it.
 
    `nas-s3.pem` is the NAS's certificate (see [Ports](#ports)).
 
-Buckets are made and removed in the console only. S3 `CreateBucket` for a bucket the key may
+Buckets are made and removed in the console (or its admin API) only. S3 `CreateBucket` for a bucket the key may
 already use answers `BucketAlreadyOwnedByYou`; any other `CreateBucket` or `DeleteBucket` is
 refused.
 
@@ -105,8 +105,8 @@ Changes: [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 [Apache-2.0](LICENSE). Built on [versitygw](https://github.com/versity/versitygw) (Apache-2.0).
-Each release package also holds `THIRD_PARTY_NOTICES`, the licenses and notices of the Go modules
-built into it.
+Each release package also holds `THIRD_PARTY_NOTICES`, the licenses and notices of the Go modules,
+fonts and icons built into it.
 
 ---
 

@@ -29,7 +29,7 @@ These are by design. A report that one of them does not hold is a vulnerability.
   it, and to ask the NAS whether a browser session is an administrator's. A flaw in it is a flaw
   with root's rights.
 - **The console answers only a NAS administrator.** It has no login of its own. It listens on
-  `127.0.0.1:7071` only (the binary refuses any other address), and the NAS's web server passes
+  `127.0.0.1:7071` only (the binary refuses an address that is not loopback), and the NAS's web server passes
   `/open-s3-for-q` on to it. Every request asks the NAS whether its session cookie belongs to a
   logged-in administrator; requests from another site are refused. Without such a session a page
   shows no data and every change is refused. `/healthz`, `/readyz` (which bucket is not served,
