@@ -84,6 +84,7 @@ then open the URL it prints; Ctrl-C stops it.
 | [docs/nas-platform.md](docs/nas-platform.md) | The QuTS hero firmware and its ZFS: versions, file cloning, the tools a contributor can use on the NAS |
 | [docs/console-design.md](docs/console-design.md) | The admin console's components, container rule, vocabulary and tokens |
 | [docs/backup-and-restore.md](docs/backup-and-restore.md) | For the NAS administrator: what a backup of the state holds, how to check one opens, and how to restore it on the same or a new NAS, with the checks after and how to undo it |
+| [docs/migration.md](docs/migration.md) | For the NAS administrator: how to move clients from another S3 store one at a time: what cannot move, the copy and how to check it, the switch, and how to go back |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Local development setup, checks, and PR/release guidelines |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability, and what the server trusts |
 | [CHANGELOG.md](CHANGELOG.md) | What each release changed |
