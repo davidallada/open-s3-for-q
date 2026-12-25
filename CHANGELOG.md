@@ -12,6 +12,8 @@ behavior.
 - The HTTPS address card on Overview downloads the certificate, as the CA bundle a client needs, so
   it no longer has to be copied off the NAS over ssh. Overview shows the Prometheus metrics address
   when metrics are on.
+- Each release has a signed attestation that this repository's release workflow built the package,
+  and from which commit. The README says how to check it.
 
 ### Changed
 

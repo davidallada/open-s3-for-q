@@ -33,6 +33,17 @@ it one of two ways.
 [release](https://github.com/davidallada/open-s3-for-q/releases), check it against the release's
 `SHA256SUMS`, and install it with **Install Manually** in App Center.
 
+New releases also have a signed attestation that this repository's release workflow built the
+package, and from which commit. App Center does not check it. The
+[GitHub CLI](https://cli.github.com/), logged in to GitHub, does:
+
+```sh
+gh attestation verify open-s3-for-q_<version>_x86_64.qpkg --repo davidallada/open-s3-for-q \
+  --signer-workflow davidallada/open-s3-for-q/.github/workflows/release.yml
+```
+
+It also fails for a package that has no attestation, such as 0.5.5 and older.
+
 Either way, pick the volume for the app's state (keys, settings and the TLS certificate).
 
 A firmware update can turn the App Center setting off again. If the app does not start after one,
