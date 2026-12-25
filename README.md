@@ -35,6 +35,9 @@ it one of two ways.
 
 Either way, pick the volume for the app's state (keys, settings and the TLS certificate).
 
+A firmware update can turn the App Center setting off again. If the app does not start after one,
+turn it back on.
+
 Uninstall keeps the state (keys and settings) and never touches a share. Its event in the NAS log
 says where the state is and how to delete it.
 
