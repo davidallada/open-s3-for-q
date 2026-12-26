@@ -898,6 +898,10 @@ func TestConsoleRefusedKeySaysWhyUnderItsField(t *testing.T) {
 func TestConsoleFormPanelFocusesItsFirstField(t *testing.T) {
 	s := newSite(t)
 	s.addBucket("bucket1", "alice")
+	key, err := s.reg.CreateKey("alice", "", registry.Access{Buckets: map[string]registry.Level{"bucket1": registry.ReadWrite}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	browser := s.start().adminClient(t)
 
 	autofocused := regexp.MustCompile(`<[a-z]+\b[^>]*\bautofocus\b[^>]*>`)
@@ -907,6 +911,7 @@ func TestConsoleFormPanelFocusesItsFirstField(t *testing.T) {
 		"/spaces?new=1":    `id="name"`,
 		"/buckets?new=1":   `id="name"`,
 		"/backup?set=1":    `id="password"`,
+		"/users?user=alice&access=" + key.AccessKey: `value="some" checked`,
 	} {
 		t.Run(path, func(t *testing.T) {
 			browser := browser.in(t)
