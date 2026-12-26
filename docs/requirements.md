@@ -45,7 +45,7 @@ verified: each client was tested against Open S3 for Q (measured before public r
 | R12 | Installs, upgrades and uninstalls as a QPKG on QuTS hero h6.0. Uninstall never deletes object data. One process, one static binary. | NAS administrators |
 | R13 | A crash or `kill -9` at any point never leaves a completed object lost or silently corrupt. Tested with `kill -9` during writes (measured before public release); a power loss is not tested. | Container registry; upstream versitygw issue #2542 |
 | R14 | Liveness and readiness endpoints; one log file on the NAS, moved aside at start once it is over 10 MiB. | Operations |
-| R15 | Migration path from an existing S3 store with a per-client cutover and a rollback. | All |
+| R15 | Migration path from an existing S3 store with a per-client cutover and a rollback: [migration.md](migration.md). | All |
 
 ## 4. Should have (after v1 works for the container registry)
 

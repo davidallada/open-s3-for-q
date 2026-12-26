@@ -14,7 +14,7 @@ import (
 	"github.com/versity/versitygw/backend/posix"
 )
 
-// These mirror unexported constants in backend/posix/posix.go (v1.12.1-0.20261216214628-dc39607ff57e); check them at every bump.
+// These mirror unexported constants in backend/posix/posix.go (v1.12.1-0.20261222183717-6f58b3727b49); check them at every bump.
 const (
 	// inProgressSuffix ends the name versitygw gives an upload directory while
 	// CompleteMultipartUpload assembles it: <uploadId>.<etag>.inprogress.

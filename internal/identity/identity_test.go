@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/davidallada/open-s3-for-q/internal/platform"
 	"github.com/davidallada/open-s3-for-q/internal/registry"
@@ -53,9 +53,11 @@ func TestGetUserAccount(t *testing.T) {
 
 	// The gateway compares with ==, so the sentinel must come back unwrapped.
 	for name, access := range map[string]string{"unknown key": "NOSUCHKEY", "key of a removed user": goneKey.AccessKey} {
-		if _, err := s.GetUserAccount(access); err != auth.ErrNoSuchUser {
-			t.Errorf("%s: err = %v, want exactly auth.ErrNoSuchUser", name, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			if _, err := s.GetUserAccount(access); err != auth.ErrNoSuchUser {
+				t.Errorf("%s: err = %v, want exactly auth.ErrNoSuchUser", name, err)
+			}
+		})
 	}
 
 	users.RemoveUser("alice")
@@ -89,11 +91,10 @@ func (hungPlatform) LookupUser(ctx context.Context, _ string) (platform.User, er
 }
 
 func TestHungLookupFailsTheRequest(t *testing.T) {
-	old := lookupTimeout
-	lookupTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { lookupTimeout = old })
 	keys, key := registryWithAlice(t)
-	if _, err := New(keys, hungPlatform{}, "").GetUserAccount(key.AccessKey); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want a deadline error, not a wait without end", err)
-	}
+	synctest.Test(t, func(t *testing.T) { // the bubble's clock passes lookupTimeout at once
+		if _, err := New(keys, hungPlatform{}, "").GetUserAccount(key.AccessKey); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("err = %v, want a deadline error, not a wait without end", err)
+		}
+	})
 }

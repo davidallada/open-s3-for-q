@@ -93,7 +93,7 @@ attempt:
 			}
 		}
 
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error, 1)
 		go func() {
 			done <- run(ctx, args, func(k string) string {
@@ -291,8 +291,7 @@ func put(t *testing.T, client *s3.Client, bucket, key string) error {
 // wantCode fails the test unless err is the S3 error code.
 func wantCode(t *testing.T, err error, code string) {
 	t.Helper()
-	var apiErr smithy.APIError
-	if !errors.As(err, &apiErr) || apiErr.ErrorCode() != code {
+	if apiErr, ok := errors.AsType[smithy.APIError](err); !ok || apiErr.ErrorCode() != code {
 		t.Fatalf("err = %v, want %s", err, code)
 	}
 }

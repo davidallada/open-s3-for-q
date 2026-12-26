@@ -113,7 +113,7 @@ type registeredBucketsOnly struct {
 // for a served bucket the caller may use, and creates nothing.
 func (r registeredBucketsOnly) CreateBucket(ctx context.Context, input *s3.CreateBucketInput, _ []byte) error {
 	bucket := *input.Bucket
-	// versitygw keeps the caller in the request's locals, keyed by string (s3api/middlewares/authentication.go:111).
+	// versitygw keeps the caller in the request's locals, keyed by string (s3api/middlewares/authentication.go:112).
 	caller, ok := ctx.Value("account").(auth.Account)
 	r.g.mu.Lock()
 	_, open := r.g.open[bucket]

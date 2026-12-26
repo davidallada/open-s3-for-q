@@ -16,9 +16,11 @@ import (
 func TestS3PortsDoNotServeVersitygwAdminAPI(t *testing.T) {
 	https, plain := startTLSGateway(t, newSite(t))
 	for name, g := range map[string]running{"HTTPS": https, "plain HTTP": plain} {
-		if status := adminListBucketsAsRoot(t, g); status == http.StatusOK {
-			t.Errorf("%s port answered versitygw's admin PATCH /list-buckets with 200; want no admin API", name)
-		}
+		t.Run(name, func(t *testing.T) {
+			if status := adminListBucketsAsRoot(t, g); status == http.StatusOK {
+				t.Errorf("%s port answered versitygw's admin PATCH /list-buckets with 200; want no admin API", name)
+			}
+		})
 	}
 }
 

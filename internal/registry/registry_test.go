@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -113,22 +114,27 @@ func TestCreateKeyLabel(t *testing.T) {
 		"":                             "",
 		strings.Repeat("é", 64):        strings.Repeat("é", 64),
 	} {
-		k, err := r.CreateKey("alice", label, FullAccess)
-		if err != nil || k.Label != want {
-			t.Errorf("CreateKey with label %q = %q, %v; want %q", label, k.Label, err, want)
-		}
+		t.Run(fmt.Sprintf("accepted, %d bytes", len(label)), func(t *testing.T) {
+			k, err := r.CreateKey("alice", label, FullAccess)
+			if err != nil || k.Label != want {
+				t.Errorf("CreateKey with label %q = %q, %v; want %q", label, k.Label, err, want)
+			}
+		})
 	}
+	accepted := len(r.State().Keys)
 	for name, label := range map[string]string{
 		"65 characters":    strings.Repeat("a", 65),
 		"a newline inside": "two\nlines",
 		"an escape inside": "red \x1b[31m",
 	} {
-		if _, err := r.CreateKey("alice", label, FullAccess); !errors.Is(err, ErrInvalid) {
-			t.Errorf("CreateKey with a label of %s: err = %v, want ErrInvalid", name, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			if _, err := r.CreateKey("alice", label, FullAccess); !errors.Is(err, ErrInvalid) {
+				t.Errorf("CreateKey with a label of %s: err = %v, want ErrInvalid", name, err)
+			}
+		})
 	}
-	if n := len(r.State().Keys); n != 3 {
-		t.Errorf("the registry holds %d keys, want the 3 with an accepted label", n)
+	if n := len(r.State().Keys); n != accepted {
+		t.Errorf("the registry holds %d keys, want the %d with an accepted label", n, accepted)
 	}
 }
 
@@ -159,9 +165,11 @@ func TestBucketNameDots(t *testing.T) {
 // and digits.
 func TestBucketNameLikeAnAddress(t *testing.T) {
 	for _, name := range []string{"192.168.1.10", "999.999.999.999", "1.2.3", "1.2.3.4.5", "1.2.3.1234", "v1.2.3.4"} {
-		if got, want := CheckBucketName(name) == nil, utils.IsValidBucketName(name); got != want {
-			t.Errorf("CheckBucketName(%s) accepts it: %v; versitygw: %v", name, got, want)
-		}
+		t.Run(name, func(t *testing.T) {
+			if got, want := CheckBucketName(name) == nil, utils.IsValidBucketName(name); got != want {
+				t.Errorf("CheckBucketName(%s) accepts it: %v; versitygw: %v", name, got, want)
+			}
+		})
 	}
 }
 
@@ -220,9 +228,11 @@ func TestAddRejectsBadInput(t *testing.T) {
 		"relative path": {Name: "x", Path: "share/x"},
 		"name taken":    {Name: "ssd", Path: "/share/other"},
 	} {
-		if err := r.AddSpace(sp); err == nil {
-			t.Errorf("AddSpace accepted a space with %s", name)
-		}
+		t.Run("space: "+name, func(t *testing.T) {
+			if err := r.AddSpace(sp); err == nil {
+				t.Errorf("AddSpace accepted a space with %s", name)
+			}
+		})
 	}
 	for name, b := range map[string]Bucket{
 		"name taken":          {Name: "taken", Space: "ssd", Dir: "other"},
@@ -237,9 +247,11 @@ func TestAddRejectsBadInput(t *testing.T) {
 		"folder is dot slash": {Name: "fine", Space: "ssd", Dir: "./"},
 		"folder climbs back":  {Name: "fine", Space: "ssd", Dir: "a/.."},
 	} {
-		if err := r.AddBucket(b); err == nil {
-			t.Errorf("AddBucket accepted a bucket with %s", name)
-		}
+		t.Run("bucket: "+name, func(t *testing.T) {
+			if err := r.AddBucket(b); err == nil {
+				t.Errorf("AddBucket accepted a bucket with %s", name)
+			}
+		})
 	}
 	if got := r.State(); len(got.Spaces) != 1 || len(got.Buckets) != 1 {
 		t.Errorf("rejected input changed the state: %+v", got)
@@ -280,9 +292,11 @@ func TestRemoveAndChange(t *testing.T) {
 		"RemoveSpace":   r.RemoveSpace("gone"),
 		"RemoveBucket":  r.RemoveBucket("gone"),
 	} {
-		if !errors.Is(err, ErrNotFound) {
-			t.Errorf("%s of something missing: err = %v, want ErrNotFound", name, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			if !errors.Is(err, ErrNotFound) {
+				t.Errorf("%s of something missing: err = %v, want ErrNotFound", name, err)
+			}
+		})
 	}
 }
 
@@ -350,9 +364,11 @@ func TestSetBackupRefusals(t *testing.T) {
 		"keep 0":                  {Folder: "/share/Backups", Password: "twelve chars", Keep: 0},
 		"keep more than 365":      {Folder: "/share/Backups", Password: "twelve chars", Keep: 366},
 	} {
-		if err := r.SetBackup(b); !errors.Is(err, ErrInvalid) {
-			t.Errorf("SetBackup with %s: err = %v, want ErrInvalid", name, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			if err := r.SetBackup(b); !errors.Is(err, ErrInvalid) {
+				t.Errorf("SetBackup with %s: err = %v, want ErrInvalid", name, err)
+			}
+		})
 	}
 	if got := r.State().Backup; got != nil {
 		t.Errorf("refused backups were saved: %+v", got)
@@ -569,13 +585,15 @@ func TestOpenRejectsAKeyWithoutItsID(t *testing.T) {
 		"another key's":           `{"AK1": {"access_key": "AK1", "user": "alice"}, "AK2": {"access_key": "AK1", "user": "bob"}}`,
 		"no access_key in a list": `[{"secret_key": "s", "user": "alice"}, {"secret_key": "s", "user": "bob"}]`,
 	} {
-		path := filepath.Join(t.TempDir(), "registry.json")
-		if err := os.WriteFile(path, []byte(`{"keys": `+keys+`, "spaces": [], "buckets": []}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := Open(path); err == nil || !strings.Contains(err.Error(), "access_key") {
-			t.Errorf("Open of a file with %s: err = %v, want one that names access_key", name, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "registry.json")
+			if err := os.WriteFile(path, []byte(`{"keys": `+keys+`, "spaces": [], "buckets": []}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Open(path); err == nil || !strings.Contains(err.Error(), "access_key") {
+				t.Errorf("Open of a file with %s: err = %v, want one that names access_key", name, err)
+			}
+		})
 	}
 }
 

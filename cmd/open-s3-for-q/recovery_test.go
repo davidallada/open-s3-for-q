@@ -56,7 +56,7 @@ func stageUpload(t *testing.T, client *s3.Client, folder, bucket, key string) st
 		fmt.Fprintf(claim, "%d:%s;", *n, strings.Trim(*out.ETag, `"`))
 	}
 	u.keyDir = filepath.Join(folder, ".sgwtmp", "multipart", fmt.Sprintf("%x", sha256.Sum256([]byte(key))))
-	// The claim name carries a SHA-256 of each part's number and ETag, then the part count (posix.go:2754-2766, v1.12.1-0.20261216214628-dc39607ff57e).
+	// The claim name carries a SHA-256 of each part's number and ETag, then the part count (posix.go:2865-2877, v1.12.1-0.20261222183717-6f58b3727b49).
 	u.claimed = filepath.Join(u.keyDir, fmt.Sprintf("%s.%x-2%s", *up.UploadId, claim.Sum(nil), inProgressSuffix))
 	return u
 }

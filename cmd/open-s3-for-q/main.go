@@ -312,7 +312,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 		MaxRequests:       100000,
 		MultipartMaxParts: 10000,
 		// Off by default, which answers every request with Connection: close; it clears fiber's
-		// DisableKeepalive (s3api/server.go:146).
+		// DisableKeepalive (s3api/server.go:147).
 		KeepAlive: true,
 		// Each TLS object download is copied through one buffer of this size for the lifetime of
 		// the request, so it is size times the concurrent downloads. Upstream's default is now
@@ -326,7 +326,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, nas pla
 	if *listenHTTP != "" {
 		// RunVersityGW gives every port in Ports the one certificate and runs once per process, so the
 		// plain port is a second server from versitygw's own constructor, on the same backend and IAM.
-		// Its options are those RunVersityGW builds from cfg (embedgw.go:905-969); the nil logger, event
+		// Its options are those RunVersityGW builds from cfg (embedgw.go:997-1062); the nil logger, event
 		// sender and metrics manager are what RunVersityGW has when cfg sets none of them.
 		bound := make(chan struct{})
 		plain, err := s3api.New(be, middlewares.RootUserConfig{Access: access, Secret: secret}, region, ids, nil, nil, nil, nil,
@@ -396,9 +396,9 @@ func lockState(dir string) (*os.File, error) {
 }
 
 // stopsFirst runs stop before the backend shuts down. RunVersityGW shuts the backend down as soon as
-// its own server is down (embedgw.go:1424-1450); the plain HTTP server is stopped first so no request
-// reaches a backend after its Shutdown. In v1.12.1-0.20261216214628-dc39607ff57e posix's Shutdown
-// only closes an fd nothing else uses (posix.go:749-751).
+// its own server is down (embedgw.go:1541-1567); the plain HTTP server is stopped first so no request
+// reaches a backend after its Shutdown. In v1.12.1-0.20261222183717-6f58b3727b49 posix's Shutdown
+// only closes an fd nothing else uses (posix.go:753-755).
 type stopsFirst struct {
 	backend.Backend
 	stop func()

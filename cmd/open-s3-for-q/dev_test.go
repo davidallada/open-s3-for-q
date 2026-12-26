@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -157,7 +156,7 @@ func TestDevServer(t *testing.T) {
 	defer srv.Close()
 
 	fmt.Printf("admin console: http://%s%s/\nS3: https://%s and http://%s\n", addr, admin.Path, gw.addr, plain.addr)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(t.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	<-ctx.Done()
 }

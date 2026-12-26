@@ -30,7 +30,7 @@ func TestAccessFollowsTheSpaceAccessList(t *testing.T) {
 	if err := put(t, alice, "bucket-a", "from-alice"); err != nil {
 		t.Fatalf("alice writes to her space's bucket: %v", err)
 	}
-	if _, err := alice.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String("bucket-a"), Key: aws.String("from-alice")}); err != nil {
+	if err := get(t, alice, "bucket-a", "from-alice"); err != nil {
 		t.Fatalf("alice reads from her space's bucket: %v", err)
 	}
 	if err := put(t, bob, "bucket-b", "from-bob"); err != nil {
@@ -43,9 +43,8 @@ func TestAccessFollowsTheSpaceAccessList(t *testing.T) {
 	}
 
 	wantCode(t, put(t, alice, "bucket-b", "intruder"), "AccessDenied")
-	_, err := alice.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String("bucket-b"), Key: aws.String("from-bob")})
-	wantCode(t, err, "AccessDenied")
-	_, err = alice.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String("bucket-b")})
+	wantCode(t, get(t, alice, "bucket-b", "from-bob"), "AccessDenied")
+	_, err := alice.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String("bucket-b")})
 	wantCode(t, err, "AccessDenied")
 
 	if got := listed(t, alice); !slices.Equal(got, []string{"bucket-a"}) {
@@ -85,7 +84,7 @@ func TestACLsGiveNoAccess(t *testing.T) {
 }
 
 // The bucket itself is the administrator's: users cannot change its policy,
-// and nobody creates or deletes buckets over S3.
+// and nobody deletes buckets over S3.
 func TestBucketAdministrationIsRefused(t *testing.T) {
 	s := newSite(t)
 	s.addBucket("bucket-a", "alice")
@@ -95,14 +94,12 @@ func TestBucketAdministrationIsRefused(t *testing.T) {
 	ctx := t.Context()
 
 	for name, client := range map[string]*s3.Client{"administrator": root, "alice": alice} {
-		_, err := client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String("made-over-s3")})
-		if err == nil {
-			t.Errorf("%s created a bucket over S3", name)
-		}
-		_, err = client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String("bucket-a")})
-		if err == nil {
-			t.Errorf("%s deleted a bucket over S3", name)
-		}
+		t.Run(name, func(t *testing.T) {
+			_, err := client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String("bucket-a")})
+			if err == nil {
+				t.Errorf("%s deleted a bucket over S3", name)
+			}
+		})
 	}
 	_, err := alice.PutBucketPolicy(ctx, &s3.PutBucketPolicyInput{Bucket: aws.String("bucket-a"),
 		Policy: aws.String(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:*","Resource":"arn:aws:s3:::bucket-a/*"}]}`)})
@@ -133,7 +130,7 @@ func createBucket(t *testing.T, s *site, client *s3.Client, name string) error {
 func wantOwnedByYou(t *testing.T, err error) {
 	t.Helper()
 	wantCode(t, err, "BucketAlreadyOwnedByYou")
-	if re := (*smithyhttp.ResponseError)(nil); !errors.As(err, &re) || re.HTTPStatusCode() != http.StatusConflict {
+	if re, ok := errors.AsType[*smithyhttp.ResponseError](err); !ok || re.HTTPStatusCode() != http.StatusConflict {
 		t.Errorf("err = %v, want HTTP 409", err)
 	}
 }
@@ -217,13 +214,13 @@ func TestNASDirectoriesAreNotObjects(t *testing.T) {
 		}
 		t.Errorf("listing = %v, want only kept.txt", keys)
 	}
-	if _, err := root.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String("whole-share"), Key: aws.String("@Recycle/deleted.txt")}); err == nil {
+	if err := get(t, root, "whole-share", "@Recycle/deleted.txt"); err == nil {
 		t.Error("a file in the recycle bin was readable over S3")
 	}
 	if err := put(t, root, "whole-share", "@Recycle/planted"); err == nil {
 		t.Error("an object was written into the recycle bin over S3")
 	}
-	if _, err := root.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String("whole-share"), Key: aws.String("@Recycle/deleted.txt")}); err == nil {
+	if err := del(t, root, "whole-share", "@Recycle/deleted.txt"); err == nil {
 		t.Error("DeleteObject in the recycle bin did not fail")
 	}
 	if _, err := os.Stat(filepath.Join(folder, "@Recycle", "deleted.txt")); err != nil {

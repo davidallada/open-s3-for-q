@@ -165,13 +165,16 @@ func TestAdminAPINeedsAnAdministrator(t *testing.T) {
 	browser := s.start().adminClient(t)
 
 	for _, sid := range []string{"", "session-of-a-plain-user", "made-up"} {
-		browser.sid = sid
-		if status := browser.do("GET", "/api/v1/state", nil, nil); status != http.StatusUnauthorized {
-			t.Errorf("state with session %q = %d, want 401", sid, status)
-		}
-		if status := browser.do("POST", "/api/v1/keys", map[string]string{"user": "alice"}, nil); status != http.StatusUnauthorized {
-			t.Errorf("create key with session %q = %d, want 401", sid, status)
-		}
+		t.Run("session "+sid, func(t *testing.T) {
+			browser := browser.in(t)
+			browser.sid = sid
+			if status := browser.do("GET", "/api/v1/state", nil, nil); status != http.StatusUnauthorized {
+				t.Errorf("state with session %q = %d, want 401", sid, status)
+			}
+			if status := browser.do("POST", "/api/v1/keys", map[string]string{"user": "alice"}, nil); status != http.StatusUnauthorized {
+				t.Errorf("create key with session %q = %d, want 401", sid, status)
+			}
+		})
 	}
 	browser.sid = adminSID
 	browser.must("GET", "/api/v1/state", nil, nil)
@@ -249,9 +252,12 @@ func TestAdminAPIRefusals(t *testing.T) {
 		{"unknown bucket", "DELETE", "/api/v1/buckets/nope", nil, 404},
 		{"unknown key", "DELETE", "/api/v1/keys/NOPE", nil, 404},
 	} {
-		if got := browser.do(tc.method, tc.path, tc.in, nil); got != tc.want {
-			t.Errorf("%s: %s %s = %d, want %d", tc.name, tc.method, tc.path, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			browser := browser.in(t)
+			if got := browser.do(tc.method, tc.path, tc.in, nil); got != tc.want {
+				t.Errorf("%s: %s %s = %d, want %d", tc.name, tc.method, tc.path, got, tc.want)
+			}
+		})
 	}
 
 	// A page on another site cannot use the administrator's session.
@@ -263,18 +269,27 @@ func TestAdminAPIRefusals(t *testing.T) {
 	// Behind the NAS's web server the request names us as its host; the server says which host
 	// the browser asked for. A form on the NAS's own pages must pass, one on another site must not.
 	for origin, want := range map[string]int{"https://nas.example": http.StatusNotFound, "https://evil.example": http.StatusForbidden} {
-		req := browser.request("DELETE", "/api/v1/buckets/no-such-bucket", nil)
-		req.Header.Set("Origin", origin)
-		req.Header.Set("X-Forwarded-Host", "nas.example")
-		if resp, _ := browser.send(req); resp.StatusCode != want {
-			t.Errorf("DELETE from a page on %s, forwarded for nas.example = %d, want %d", origin, resp.StatusCode, want)
-		}
+		t.Run(strings.TrimPrefix(origin, "https://"), func(t *testing.T) {
+			browser := browser.in(t)
+			req := browser.request("DELETE", "/api/v1/buckets/no-such-bucket", nil)
+			req.Header.Set("Origin", origin)
+			req.Header.Set("X-Forwarded-Host", "nas.example")
+			if resp, _ := browser.send(req); resp.StatusCode != want {
+				t.Errorf("DELETE from a page on %s, forwarded for nas.example = %d, want %d", origin, resp.StatusCode, want)
+			}
+		})
 	}
 	if state := browser.state(); len(state.Buckets) != 1 || len(state.Spaces) != 1 {
 		t.Errorf("the registry has %d buckets and %d spaces after the refused calls, want 1 and 1", len(state.Buckets), len(state.Spaces))
 	}
 	// The other app's metadata attribute alone does not mark a share as served by it: most shares carry it.
 	browser.must("POST", "/api/v1/spaces", registry.Space{Name: "plain", Path: plainShare}, nil)
+}
+
+// in is c for the subtest t.
+func (c adminClient) in(t *testing.T) adminClient {
+	c.t = t
+	return c
 }
 
 // get loads a page and returns the status and the HTML, redirects followed.
