@@ -20,16 +20,9 @@ import (
 	"github.com/davidallada/open-s3-for-q/internal/registry"
 )
 
-// TestDevServer is a way to look at the admin console off the NAS: it serves
-// it on OS3Q_DEV_LISTEN with believable data, the browser already logged in as
-// an administrator, until interrupted.
-//
-//	OS3Q_DEV_LISTEN=127.0.0.1:7099 go test -v -run '^TestDevServer$' -timeout 0 ./cmd/open-s3-for-q
-func TestDevServer(t *testing.T) {
-	addr := os.Getenv("OS3Q_DEV_LISTEN")
-	if addr == "" {
-		t.Skip("set OS3Q_DEV_LISTEN to serve the console")
-	}
+// devSite is a site with believable data on every page of the admin console.
+func devSite(t *testing.T) *site {
+	t.Helper()
 	s := newSite(t)
 	must := func(err error) {
 		t.Helper()
@@ -138,11 +131,27 @@ func TestDevServer(t *testing.T) {
 		must(enc.Encode(activity.Entry{Time: now.Add(-time.Duration(13-i) * 23 * time.Hour), Text: text}))
 	}
 	must(f.Close())
+	return s
+}
+
+// TestDevServer is a way to look at the admin console off the NAS: it serves
+// it on OS3Q_DEV_LISTEN with believable data, the browser already logged in as
+// an administrator, until interrupted.
+//
+//	OS3Q_DEV_LISTEN=127.0.0.1:7099 go test -v -run '^TestDevServer$' -timeout 0 ./cmd/open-s3-for-q
+func TestDevServer(t *testing.T) {
+	addr := os.Getenv("OS3Q_DEV_LISTEN")
+	if addr == "" {
+		t.Skip("set OS3Q_DEV_LISTEN to serve the console")
+	}
+	s := devSite(t)
 
 	// As the package runs it: HTTPS, plain HTTP beside it, and metrics.
 	gw, plain := startTLSGateway(t, s, "-metrics-listen", freePort)
 	target, err := url.Parse("http://" + gw.admin)
-	must(err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// The browser needs no NAS session: every request gets the administrator's.
 	proxy := &httputil.ReverseProxy{Rewrite: func(pr *httputil.ProxyRequest) {
 		pr.SetURL(target)
@@ -150,7 +159,9 @@ func TestDevServer(t *testing.T) {
 		pr.Out.AddCookie(&http.Cookie{Name: "NAS_SID", Value: adminSID})
 	}}
 	ln, err := net.Listen("tcp", addr)
-	must(err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Without it, the answer to a form post is sometimes cut short: the server reads what is
 		// left of the request's body before it answers, while the proxy may still be reading it.

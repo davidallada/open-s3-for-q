@@ -36,6 +36,10 @@ the `OS3Q_COMPAT_ENDPOINT` settings above against the NAS. It leaves about five 
 under `throughput/` in the bucket. Where the server's CPU goes: `-pprof-listen`
 (docs/architecture.md §8).
 
+The console's script and styles are tested in a headless Chrome, as part of `go test ./...`, or alone:
+`go test -v -run '^TestConsoleInBrowser$' ./cmd/open-s3-for-q`. The test skips without `google-chrome`;
+`OS3Q_BROWSER` names another Chrome or Chromium, which then has to be there, as in CI.
+
 `qpkg/` is the package for the NAS. CI's `qpkg` job builds the binary into it, runs the service
 script against that binary (`sh test/qpkg/service_test.sh <binary>`, which needs `curl`,
 `openssl` and `python3`), and packs it with QNAP's QDK (`scripts/build-qpkg.sh`). A `.qpkg` is published only with a release,
