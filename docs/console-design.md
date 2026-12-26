@@ -59,7 +59,7 @@ How both work without the script:
   Done leads to the user's panel too, still, with no toast: nothing changed.
 - **Focus.** The first field of a form in a panel has `autofocus`, so the keyboard starts in the
   container: Add NAS user's account filter, Register space's and Create bucket's name, Create key's
-  label, Set up backup's password. The browser skips a field that is still hidden when it looks, so the script focuses the
+  label, Access's choice in effect, Set up backup's password. The browser skips a field that is still hidden when it looks, so the script focuses the
   account filter when it shows it; without the script that panel focuses nothing. An item
   panel (a space, a bucket, a user) has no `autofocus`: its first job is reading, and its first
   field is below its facts.
@@ -146,6 +146,9 @@ Confirm titles are "Remove the `<kind>` `<name>`?", "Revoke the key `<name>`?" o
 |---|---|---|
 | A bucket is served | Served | `ok` |
 | A bucket is not served | Not served | `bad` |
+| A space's buckets are all served | `<n>` served | `ok` |
+| Some of a space's buckets are not served | `<n>` not served | `bad` |
+| A space has no bucket | No buckets | neutral |
 | A key is turned off | Off | `warn`, after the key's label on its row |
 | A user's account is on the NAS | Active | `ok` |
 | A user's account is not on the NAS | Not found on the NAS | `bad` (on every page) |

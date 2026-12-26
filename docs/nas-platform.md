@@ -76,6 +76,24 @@ a name (errno 18), although the open itself succeeds (tested). Named files behav
 up to 60,000 bytes, kept across rename. Open S3 for Q sets `ForceNoTmpFile` so uploads skip the
 `O_TMPFILE` path directly.
 
+## A flush after each delete costs little
+
+versitygw since `b7199249` (2026-12-24, not in our pin `6f58b3727b49`) flushes the parent folder after
+every delete when `Fsync` is set, as it is here. On a workstation's ext4 disk that took a
+`DeleteObjects` of 1,000 keys from under 0.5 s to seconds. Not here (tested, 2026-12-25): our server
+built with each version, not as root, 1 KiB objects over loopback, median of 5 runs with the slowest
+in brackets, while the NAS did its other work.
+
+| `DeleteObjects` of 1,000 keys | Pin | versitygw main `2543e026b28d` |
+|---|---|---|
+| SSD mirrors, all in one folder | 0.07 s (0.08) | 0.20 s (0.23) |
+| SSD mirrors, each in its own folder | 0.13 s (0.15) | 0.23 s (0.33) |
+| Hard disks (RAID-Z2), all in one folder | 0.04 s (1.04) | 0.13 s (0.37) |
+| Hard disks (RAID-Z2), each in its own folder | 0.07 s (1.05) | 0.21 s (0.40) |
+
+One `DeleteObject` stayed under 0.6 ms (median of 50) with both. So delete speed is no reason to hold
+back a versitygw bump.
+
 ## Shared folders and user accounts
 
 `ls -l /share`: a shared folder is a symbolic link directly in `/share` with a relative target

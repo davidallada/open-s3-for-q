@@ -35,6 +35,8 @@ behavior.
 
 ### Fixed
 
+- The Access panel of a key opens with the keyboard on the choice in effect, as the other forms open on
+  their first field.
 - An object put together from ranges of another object (`UploadPartCopy`), in an upload that names
   the checksum algorithm its source has, gets its own checksum and ETag
   ([versitygw #2729](https://github.com/versity/versitygw/issues/2729)). It got wrong ones, made

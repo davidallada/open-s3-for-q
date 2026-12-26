@@ -23,6 +23,8 @@ updates:
       include: "scope"
     groups:
       go-minor-and-patch:
+        exclude-patterns:
+          - "github.com/versity/versitygw" # a bump is its own PR (docs/architecture.md §2)
         update-types:
           - "minor"
           - "patch"

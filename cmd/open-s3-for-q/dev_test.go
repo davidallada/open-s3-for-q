@@ -151,7 +151,14 @@ func TestDevServer(t *testing.T) {
 	}}
 	ln, err := net.Listen("tcp", addr)
 	must(err)
-	srv := &http.Server{Handler: proxy}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Without it, the answer to a form post is sometimes cut short: the server reads what is
+		// left of the request's body before it answers, while the proxy may still be reading it.
+		if err := http.NewResponseController(w).EnableFullDuplex(); err != nil {
+			t.Error(err)
+		}
+		proxy.ServeHTTP(w, r)
+	})}
 	go func() { _ = srv.Serve(ln) }() // it ends with Close
 	defer srv.Close()
 

@@ -147,20 +147,21 @@
   {{template "panelhead" (dict "close" $back "icon" "tune" "title" (print "Access of the key " $name) "sub" (print "A key of " $k.User ". The change is in effect at once; the secret stays the same."))}}
   <div class="dlg-b">
     {{template "ferr" .}}
-    {{template "accessfields" (dict "v" . "user" $k.User "form" (.AccessForm $k))}}
+    {{template "accessfields" (dict "v" . "user" $k.User "form" (.AccessForm $k) "focus" true)}}
   </div>
   {{template "formfoot" (dict "close" $back "sec" "Cancel" "pri" "Save" "picon" "check")}}
 </form>
 </div></div>
 {{end}}
 
-{{/* The Access fields of the Create key and Access panels. A level select counts only under its own choice. */}}
+{{/* The Access fields of the Create key and Access panels. A level select counts only under its own choice.
+   In the Access panel they come first, so there (focus) the keyboard starts on the choice in effect. */}}
 {{define "accessfields"}}{{$v := .v}}{{$f := .form}}
 <fieldset class="fgroup">
   <legend class="flabel">What this key may do</legend>
-  <label class="opt plain"><input type="radio" name="reach" value="all"{{if eq $f.Reach "all"}} checked{{end}}>In every bucket of the spaces {{.user}} is a user of, now and later</label>
+  <label class="opt plain"><input type="radio" name="reach" value="all"{{if eq $f.Reach "all"}} checked{{if .focus}} autofocus{{end}}{{end}}>In every bucket of the spaces {{.user}} is a user of, now and later</label>
   <select class="field" name="every" aria-label="Level in every bucket">{{template "leveloptions" $f.Every}}</select>
-  <label class="opt plain"><input type="radio" name="reach" value="some"{{if eq $f.Reach "some"}} checked{{end}}>Only in these buckets</label>
+  <label class="opt plain"><input type="radio" name="reach" value="some"{{if eq $f.Reach "some"}} checked{{if .focus}} autofocus{{end}}{{end}}>Only in these buckets</label>
   {{- with $v.Reach .user}}
   <div class="mlist">
     {{- range .}}
@@ -170,7 +171,7 @@
   {{- else}}
   <p class="fhint">{{.user}} is not a user of a space that has a bucket yet.</p>
   {{- end}}
-  <label class="opt plain"><input type="radio" name="reach" value="none"{{if eq $f.Reach "none"}} checked{{end}}>No bucket: the key signs in, and every bucket refuses it</label>
+  <label class="opt plain"><input type="radio" name="reach" value="none"{{if eq $f.Reach "none"}} checked{{if .focus}} autofocus{{end}}{{end}}>No bucket: the key signs in, and every bucket refuses it</label>
   <span class="fhint">Read only lists and reads objects. Read and write also writes, overwrites and deletes them.</span>
   {{if eq $v.ErrField "reach"}}{{template "ferr" $v}}{{end}}
 </fieldset>
