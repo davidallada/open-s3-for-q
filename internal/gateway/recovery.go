@@ -43,9 +43,9 @@ const (
 // kill came after the object was published, the directory is removed instead:
 // restored, it would let a retry write the old bytes over a newer object.
 //
-// It also removes temp files of writes that never finished, and what is left
-// of uploads that were being aborted, which nothing else would ever delete:
-// versitygw hides those uploads too.
+// It also removes temp files of writes that never finished, which nothing else
+// would ever delete, and what is left of uploads that were being aborted:
+// versitygw hides those, and deletes one only when its abort is sent again.
 //
 // It runs as root and deletes, in folders that NAS users can write to over
 // SMB or NFS. So inside the folder it follows no link it finds: a staging
