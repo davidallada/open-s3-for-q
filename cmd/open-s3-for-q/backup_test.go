@@ -249,7 +249,7 @@ func TestConsoleSetUpBackup(t *testing.T) {
 	browser := s.start().adminClient(t)
 
 	page := browser.done("/backup", setUp())
-	for _, want := range []string{"Backup set up.", folder, "The newest 30 backups", "Change backup"} {
+	for _, want := range []string{"Backup set up.", folder, "The newest 30 backups, and the last one of each of the newest 30 days with a backup", "Change backup"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page after Set up backup does not show %q", want)
 		}

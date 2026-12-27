@@ -38,8 +38,10 @@ Each backup is one file, `open-s3-for-q-state-<time>.tar.age`, a tar encrypted w
 - **When:** at each start of the app, after every change saved in the console, and every 24 hours.
   A backup that wrote no file, for example because the share was not mounted yet, is tried again
   every 30 seconds.
-- **How many:** the newest 1 to 365 (30 unless you change it). Older files of that name in the
-  folder are deleted, and so are the hidden temp files of backups that were stopped midway. Other
+- **How many:** the newest 1 to 365 (30 unless you change it), and the last one of each day for the
+  same number of days, so that a day with many changes does not push out the days before it. With
+  30, that is at most 59 files. Days are in UTC, and one without a backup does not count. Older
+  files of that name in the folder are deleted, and so are the hidden temp files of backups that were stopped midway. Other
   files there are not touched.
 - **Who can read it:** everyone who can read the share (mode `0644`). It is encrypted; the account
   that copies the share off the NAS must be able to read it.
@@ -82,7 +84,9 @@ The newest, usually: the last in the folder when sorted by name, since the name 
 
 To undo a bad change, take the last backup made before it. The Activity page says when each
 change was made, in the NAS's time zone; the backup names are UTC. A backup is written right after
-every change, so the backup just before the bad change's own backup has the state before it.
+every change, so the backup just before the bad change's own backup has the state before it. Many
+later changes may have pushed that one out. The last one left from before the change is then from an
+earlier day (UTC).
 
 ## 4. Restore: the app is installed, its state is damaged or a change went wrong
 

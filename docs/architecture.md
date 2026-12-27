@@ -287,8 +287,11 @@ password is a secret like the keys': the API's state and the pages leave it out.
   no file, as when the share is not mounted yet, is tried again every 30 seconds.
 - **Where:** `<folder>/open-s3-for-q-state-<UTC 20060102T150405Z>.tar.age`, written as a hidden temp
   file, synced and renamed; mode `0644`, as it is ciphertext and the account that copies the share
-  off the NAS must read it. The newest 1 to 365 are kept. The folder is in a share, outside the
+  off the NAS must read it. The folder is in a share, outside the
   state directory and every bucket's folder.
+- **Kept:** the newest N (1 to 365), and the last one of each of the newest N days with a backup, so
+  that a burst of changes does not push out the history. Only the times in the names count (UTC),
+  not the NAS's clock (`outdated` in `internal/backup/backup.go`).
 - **Seen:** the last result on the Backup page, and `os3q_backup_last_success_timestamp_seconds` (§8).
 
 How to check a backup and restore one: [backup-and-restore.md](backup-and-restore.md).

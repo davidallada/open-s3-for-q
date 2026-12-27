@@ -16,7 +16,7 @@
       {{- if .File}}<dt>File</dt><dd class="mono">{{.Folder}}/{{.File}}</dd>{{end}}
       {{- end}}
       <dt>Folder</dt><dd class="mono">{{$b.Folder}}</dd>
-      <dt>Kept</dt><dd>The newest {{count $b.Keep "backup" "backups"}}</dd>
+      <dt>Kept</dt><dd>The newest {{count $b.Keep "backup" "backups"}}{{if gt $b.Keep 1}}, and the last one of each of the newest {{$b.Keep}} days with a backup{{end}}</dd>
     </dl>
   </div>
 </div>
@@ -66,7 +66,7 @@
     <div class="fgroup">
       <label class="flabel" for="keep">Backups to keep</label>
       <input class="field" id="keep" name="keep" value="{{.Q.Get "keep"}}" inputmode="numeric" autocomplete="off" aria-describedby="keep-hint">
-      <span class="fhint" id="keep-hint">1 to 365. The newest are kept, and older ones are deleted from the folder. At least one a day, so 30 is about a month.</span>
+      <span class="fhint" id="keep-hint">1 to 365. With 30, the newest 30 are kept, and the last one of each of the newest 30 days with a backup. Older ones are deleted from the folder.</span>
       {{- if eq .ErrField "keep"}}{{template "ferr" .}}{{end}}
     </div>
     {{- if $on}}

@@ -57,7 +57,7 @@ verified: each client was tested against Open S3 for Q (measured before public r
 | S4 | Usage per space and per bucket in the UI, from the dataset's ZFS accounting, not a tree walk. Per space is built: one `statfs` of the space's share, which on the NAS is a ZFS dataset of its own and reports that dataset alone ([nas-platform.md](nas-platform.md)). Per bucket stays open. | NAS administrators |
 | S5 | Events to the QTS notification center: key created or deleted, bucket registered or removed. | NAS administrators |
 | S6 | Presigned POST. | No client today. |
-| S7 | An encrypted backup of the state directory, which holds every key, to a folder on a share, from where it is copied off the NAS. Set up, changed and turned off in the console; off until then. Built: encrypted with age and a password the administrator keeps off the NAS, at start, after every change and daily, the newest 1 to 365 kept ([backup-and-restore.md](backup-and-restore.md)). | NAS administrators, to rebuild the keys and settings after the state is lost |
+| S7 | An encrypted backup of the state directory, which holds every key, to a folder on a share, from where it is copied off the NAS. Set up, changed and turned off in the console; off until then. Built: encrypted with age and a password the administrator keeps off the NAS, at start, after every change and daily, the newest 1 to 365 kept and the last of each day for as many days ([backup-and-restore.md](backup-and-restore.md)). | NAS administrators, to rebuild the keys and settings after the state is lost |
 
 ## 5. Not in scope for v1
 

@@ -172,6 +172,25 @@ func TestBackupKeepsTheNewest(t *testing.T) {
 	}
 }
 
+// The last backup of each of the newest Keep days stays too, so a day with many changes does not
+// push out the days before it.
+func TestBackupKeepsTheLastOfEachDay(t *testing.T) {
+	stateDir, b := setup(t)
+	for _, old := range []string{"20260101T080000Z", "20260102T080000Z", "20260102T200000Z", "20260103T080000Z", "20260103T090000Z", "20260103T100000Z"} {
+		if err := os.WriteFile(filepath.Join(b.Folder, "open-s3-for-q-state-"+old+".tar.age"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name, err := Write(stateDir, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"open-s3-for-q-state-20260102T200000Z.tar.age", "open-s3-for-q-state-20260103T090000Z.tar.age", "open-s3-for-q-state-20260103T100000Z.tar.age", name}
+	if got := names(t, b.Folder); !slices.Equal(got, want) {
+		t.Errorf("folder holds %q, want %q", got, want)
+	}
+}
+
 // A backup killed midway leaves its temp file; the next backup removes it, but
 // not one newer than itself, which another write could still own.
 func TestBackupRemovesTheTempFileOfAKilledBackup(t *testing.T) {
