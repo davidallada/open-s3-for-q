@@ -7,6 +7,8 @@ behavior.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - The HTTPS address card on Overview downloads the certificate, as the CA bundle a client needs, so
