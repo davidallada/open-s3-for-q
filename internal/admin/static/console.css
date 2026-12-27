@@ -18,7 +18,7 @@ button,input,select{font:inherit;color:inherit}
 fieldset{margin:0;padding:0;border:0;min-width:0}
 legend{padding:0}
 h1,h2,h3{margin:0}
-::placeholder{color:var(--mut);opacity:.7}
+::placeholder{color:var(--mut);opacity:.8}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.opt:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
 .js .nojs{display:none!important}
@@ -65,7 +65,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .h2{font:600 var(--fs-5)/1.44 var(--head);letter-spacing:-.1px}
 .sub{color:var(--mut);max-width:78ch}
 /* The title and its intro share a line when there is room. */
-.head>.grow{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-3)}
+.head>.grow{flex-basis:220px;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-3)}
 .head .sub{text-wrap:pretty}
 .lbl{color:var(--mut);font-size:var(--fs-2)}
 .mono{font-family:var(--mono);font-size:var(--fs-1);overflow-wrap:anywhere}
@@ -115,6 +115,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .fhint{font-size:var(--fs-2);line-height:1.4;color:var(--mut)}
 .ferr{font-size:var(--fs-1);line-height:1.4;color:var(--bad);font-weight:500}
 .fgroup{display:flex;flex-direction:column;gap:6px}
+/* A legend is outside its fieldset's flex layout, so the gap does not reach it. */
+.fgroup>legend{margin-bottom:6px}
 
 /* Choices: a radio button or check box drawn as the mock-up's box */
 .opt{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;box-sizing:border-box;padding:6px var(--sp-3);border:1px solid var(--rule);border-radius:var(--r-md);background:var(--inset);cursor:pointer;transition:background var(--t-state),border-color var(--t-state)}
@@ -126,8 +128,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .opt input:checked{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 3px var(--sel)}
 .opt.dis{opacity:.55;cursor:not-allowed}
 /* A single check box under a form, without the box around it. */
-.opt.plain{width:auto;align-self:flex-start;min-height:0;padding:2px var(--sp-1);border:0}
-.opt.plain:hover,.opt.plain:has(input:checked){background:none}
+.opt.plain{width:auto;align-self:flex-start;min-height:0;padding:2px var(--sp-1);border:0;background:none}
+.opt.plain:has(input:checked){background:none}
 .opt .name{font-weight:600;min-width:130px}
 /* Share names are long; one width keeps the notes beside them in a column. */
 .fill.shares .opt .name{flex:0 0 190px;overflow-wrap:anywhere}
@@ -143,8 +145,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.o
 .cardh{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--rule)}
 .attn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);padding:var(--sp-2) var(--sp-4);border-bottom:1px solid var(--rule2)}
 .attn:last-child{border-bottom:0}
-.attn .text{flex:1 1 320px;overflow-wrap:anywhere}
-.banner{display:flex;align-items:center;gap:10px;padding:10px var(--sp-3);border:1px solid transparent;border-radius:var(--r-md);font-size:var(--fs-2)}
+/* Narrow enough that badge, text and button share a line in Overview's columns at 1278 px. */
+.attn .text{flex:1 1 200px;overflow-wrap:anywhere}
+.banner{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;padding:10px var(--sp-3);border:1px solid transparent;border-radius:var(--r-md);font-size:var(--fs-2)}
 .banner.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
 .banner.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent);color:var(--bad)}
 .banner.note{background:var(--inset);border:1px solid var(--rule);color:var(--tx)}
@@ -164,7 +167,7 @@ meter{appearance:none;flex:1 1 100%;height:6px;border:0;border-radius:var(--r-sm
 meter::-webkit-meter-bar{height:6px;border:0;border-radius:var(--r-sm);background:var(--sel)}
 meter::-webkit-meter-optimum-value{border-radius:var(--r-sm);background:var(--pri-bg)}
 meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
-.facts{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-5);font-size:var(--fs-2);color:var(--mut)}
+.facts{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-5);font-size:var(--fs-2);color:var(--mut)}
 .facts strong{font-weight:600;color:var(--tx)}
 .kv{display:grid;grid-template-columns:90px minmax(0,1fr);gap:var(--sp-2) var(--sp-3);align-items:center;margin:0}
 .kv dt{color:var(--mut);font-size:var(--fs-2)}
@@ -180,6 +183,8 @@ meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 .tblwrap{overflow-x:auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 /* A table in a card: the card draws the edge, and its corners clip the last row. */
 .card>.tblwrap{border:0;border-radius:0 0 var(--r-lg) var(--r-lg)}
+/* In a panel the danger zone under it draws the line. */
+.dlg .tblwrap{border-bottom:0}
 /* A column is as wide as its content. The one marked grow takes the spare room and wraps when
    there is none; when even that is not enough, the wrapper scrolls sideways. */
 .tbl{width:100%;border-collapse:collapse}
@@ -213,12 +218,14 @@ meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 /* Both are centered: a panel is a wide modal whose body scrolls, a confirm a narrow one. Auto margins center
    a dialog that fits; one taller than the window starts at the top, where the scrim can scroll to all of it. */
 .scrim{position:fixed;inset:0;z-index:5;background:var(--scrim);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:flex-start;padding:var(--sp-6) var(--sp-4);box-sizing:border-box;overflow:auto}
-.dlg{width:100%;margin-block:auto;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
+/* The page under it does not scroll, so its scroll bar is not beside the panel's. */
+html:has(.scrim){overflow:hidden}
+.dlg{width:100%;box-sizing:border-box;margin-block:auto;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
 .dlg.narrow{max-width:480px}
 .dlg>form{display:flex;flex-direction:column;min-height:0;flex:1}
 .panel .dlg{max-width:600px;max-height:100%}
 /* A panel with a table (the user panel's keys) is wider, for a key row: the key, when it was used, and four buttons. */
-.panel .dlg:has(.tbl){max-width:720px}
+.panel .dlg:has(.tbl){max-width:760px}
 /* Pick lists share the modal's height, so a modal with them takes all the height it may. */
 .panel .dlg:has(.fill){height:100%}
 /* A panel's or an address card's icon, in a tile before its title. */

@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}: Open S3 for Q</title>
-<link rel="stylesheet" href="{{.Path}}/static/console.css">
-<script src="{{.Path}}/static/console.js" defer></script>
+<link rel="stylesheet" href="{{.Path}}/static/console.css?{{hash "static/console.css"}}">
+<script src="{{.Path}}/static/console.js?{{hash "static/console.js"}}" defer></script>
 </head>
 <body>
 {{template "sprite"}}
@@ -19,7 +19,7 @@
 </div></main>
 {{- else}}
 <nav class="side" aria-label="Sections">
-  <div class="brand">{{template "sym" "deployed-code"}}<div><div class="brandname">Open S3 for Q</div><div class="lbl">S3 on your NAS shares</div></div></div>
+  <div class="brand">{{template "sym" "deployed-code"}}<div><div class="brandname">Open S3 for Q</div><div class="lbl">S3 on NAS shares</div></div></div>
   <div class="status"><span class="dot{{if or .NotServed (not .Buckets)}} warn{{end}}" aria-hidden="true"></span><span>{{if .Buckets}}{{.Served}} of {{len .Buckets}} buckets served{{else}}No buckets yet{{end}}</span></div>
   {{- range pages}}
   <a class="nav{{if eq .Name $.Page}} on{{end}}" href="{{$.Path}}{{.Path}}"{{if eq .Name $.Page}} aria-current="page"{{end}}>{{template "icon" .Name}}{{.Title}}{{if and (eq .Name "buckets") $.NotServed}}<span class="badge bad push" aria-label="{{count $.NotServed "bucket" "buckets"}} not served">{{$.NotServed}}</span>{{end}}</a>
@@ -101,8 +101,8 @@
     {{- if not .Endpoint}}
     {{template "noaddress"}}
     {{- else if .HTTPEndpoint}}
-    <div><div class="lbl">On the network, plain HTTP: no setup</div><div class="row">{{template "copy" (dict "id" "endpoint-http" "value" .HTTPEndpoint)}}</div></div>
     <div><div class="lbl">Encrypted, HTTPS: needs this NAS's certificate</div><div class="row">{{template "copy" (dict "id" "endpoint" "value" .Endpoint)}}</div></div>
+    <div><div class="lbl">Plain HTTP: no setup</div><div class="row">{{template "copy" (dict "id" "endpoint-http" "value" .HTTPEndpoint)}}</div></div>
     {{- else}}
     <div><div class="lbl">On the network</div><div class="row">{{template "copy" (dict "id" "endpoint" "value" .Endpoint)}}</div></div>
     {{- end}}
@@ -113,8 +113,8 @@
 {{- if not .Endpoint}}{{template "noaddress"}}
 {{- else}}<div class="eps">
   {{- if .HTTPEndpoint}}
-  {{- template "epcard" (dict "icon" "lock" "title" "Encrypted, HTTPS" "badge" (and (not $sb) "ok") "state" (or (and $sb "Standby") "Recommended") "id" "endpoint" "value" .Endpoint "hint" "Clients need this NAS's certificate as their CA bundle." "cert" .CertURL)}}
-  {{- template "epcard" (dict "icon" "lan" "title" "On the network, plain HTTP" "badge" (and (not $sb) "warn") "state" (or (and $sb "Standby") "Unencrypted") "id" "endpoint-http" "value" .HTTPEndpoint "hint" "No setup. Use it on a network you trust.")}}
+  {{- template "epcard" (dict "icon" "lock" "title" "Encrypted, HTTPS" "badge" (and (not $sb) "ok") "state" (or (and $sb "Standby") "Recommended") "id" "endpoint" "value" .Endpoint "hint" "Clients need its certificate." "cert" .CertURL)}}
+  {{- template "epcard" (dict "icon" "lan" "title" "Plain HTTP" "badge" (and (not $sb) "warn") "state" (or (and $sb "Standby") "Unencrypted") "id" "endpoint-http" "value" .HTTPEndpoint "hint" "No setup. Use it on a network you trust.")}}
   {{- else}}
   {{- template "epcard" (dict "icon" "lan" "title" "On the network" "state" (and $sb "Standby") "id" "endpoint" "value" .Endpoint "cert" .CertURL)}}
   {{- end}}

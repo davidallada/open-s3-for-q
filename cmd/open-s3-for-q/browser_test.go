@@ -132,7 +132,7 @@ func TestConsoleInBrowser(t *testing.T) {
 
 	t.Run("Overview does not scroll sideways at 360 px", func(t *testing.T) {
 		b := chrome.tab(t)
-		b.width(360)
+		b.size(360, 728)
 		b.open(console + "/")
 		b.want(`document.fonts.ready.then(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)`, 0.0)
 	})
@@ -152,7 +152,7 @@ func TestConsoleInBrowser(t *testing.T) {
 		}
 	})
 
-	t.Run("Copy copies, or selects where it cannot", func(t *testing.T) {
+	t.Run("Copy copies", func(t *testing.T) {
 		b := chrome.tab(t)
 		b.open(console + "/buckets?edit=traces")
 		const button, address = `[data-copy=bucket-url]`, `document.querySelector("#bucket-url").textContent`
@@ -160,9 +160,66 @@ func TestConsoleInBrowser(t *testing.T) {
 		b.shows(button, "Copied")
 		b.want(`navigator.clipboard.readText().then(text => text === `+address+`)`, true)
 		b.shows(button, "Copy")
-		b.open(byName + "/buckets?edit=traces")
-		b.click(button)
-		b.want(`!navigator.clipboard && getSelection().toString() === `+address, true)
+	})
+
+	t.Run("Copy copies over plain HTTP, where a page has no clipboard", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(byName + "/buckets?edit=documents")
+		b.want(`!navigator.clipboard`, true)
+		b.click(`[data-copy=bucket-url]`)
+		b.shows(`[data-copy=bucket-url]`, "Copied")
+		b.open(console + "/buckets?edit=documents")
+		b.want(`navigator.clipboard.readText().then(text => text === document.querySelector("#bucket-url").textContent)`, true)
+	})
+
+	t.Run("a level picks the choice it counts under", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/users?key=carol")
+		const reach = `document.querySelector("[name=reach]:checked").value`
+		change := func(name, level string) {
+			b.want(`(() => { const s = document.querySelector("[name='`+name+`']"); s.value = "`+level+`"; s.dispatchEvent(new Event("change", {bubbles: true})); return s.value })()`, level)
+		}
+		b.want(reach, "all")
+		change("b.compat", "read")
+		b.want(reach, "some")
+		change("every", "read")
+		b.want(reach, "all")
+	})
+
+	t.Run("a new bucket gets a new folder unless one is picked", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/buckets?new=1")
+		b.want(`document.querySelector("#folder").options.length > 1 && document.querySelector("#folder").value`, "/new")
+	})
+
+	t.Run("a bucket name stays marked when the space changes", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/buckets?new=1&still=1&space=backups&name=Not_A_Name")
+		b.want(`document.querySelector("#name").matches(".err") && document.querySelector("[data-nameerr]").checkVisibility()`, true)
+	})
+
+	t.Run("an open panel has no scroll bar beside its own", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.size(1278, 578)
+		b.open(console + "/spaces?new=1&share=Lab")
+		b.want(`(() => { const s = document.querySelector(".scrim"); return s.scrollHeight - s.clientHeight })()`, 0.0)
+		b.want(`innerWidth - document.documentElement.clientWidth`, 0.0)
+	})
+
+	t.Run("a row that needs attention keeps its button on the line of its text", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/")
+		b.want(`document.fonts.ready.then(() => [...document.querySelectorAll(".attn:has(.text):has(.btn)")].map(row => {
+			const text = row.querySelector(".text").getBoundingClientRect(), button = row.querySelector(".btn").getBoundingClientRect();
+			return button.left >= text.right && button.top < text.bottom;
+		}))`, []any{true, true, true})
+	})
+
+	t.Run("Overview's addresses are in line in a small desktop window", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.size(1030, 578)
+		b.open(console + "/")
+		b.want(`document.fonts.ready.then(() => new Set([...document.querySelectorAll(".eps .code")].map(e => e.getBoundingClientRect().top)).size)`, 1.0)
 	})
 
 	t.Run("choosing a share shows its folders and keeps it in view", func(t *testing.T) {

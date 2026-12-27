@@ -50,7 +50,7 @@
   {{template "panelhead" (dict "close" .Here "icon" "person" "title" $u.Name "sub" $sub "badge" $badge "state" $state)}}
   <div class="dlg-b">
     {{- if not (or (.Key (.Q.Get "revoke")) (.User (.Q.Get "remove")))}}{{template "ferr" .}}{{end}}
-    <div>
+    <div class="fgroup">
       <div class="row"><span class="flabel">Keys</span><span class="lbl">{{count (len $u.Keys) "key" "keys"}}</span><a class="btn sm push" href="{{.Path}}/users?user={{$u.Name}}&amp;key={{$u.Name}}&amp;still=1">Create key</a></div>
       {{- if $u.Keys}}
       <table class="tbl">

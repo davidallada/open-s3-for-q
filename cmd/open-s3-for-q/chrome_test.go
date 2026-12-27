@@ -147,7 +147,7 @@ func (c *chrome) tab(t *testing.T) tab {
 	// Active whatever the browser does with its other tabs: the closing of the last one can take the focus,
 	// and a page without it has no clipboard.
 	b.must("Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true})
-	b.width(1278)
+	b.size(1278, 728)
 	return b
 }
 
@@ -158,9 +158,9 @@ func (b tab) must(method string, params map[string]any) {
 	}
 }
 
-func (b tab) width(px int) {
+func (b tab) size(width, height int) {
 	b.t.Helper()
-	b.must("Emulation.setDeviceMetricsOverride", map[string]any{"width": px, "height": 728, "deviceScaleFactor": 1, "mobile": false})
+	b.must("Emulation.setDeviceMetricsOverride", map[string]any{"width": width, "height": height, "deviceScaleFactor": 1, "mobile": false})
 }
 
 // eval gives the value of a JavaScript expression in the page, waiting for it when it is a promise.

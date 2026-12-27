@@ -103,7 +103,7 @@
       <dt>Share used</dt><dd>{{or $sp.Used "unknown: the share is not there now"}}</dd>
       <dt>Share free</dt><dd>{{or $sp.Free "unknown: the share is not there now"}}</dd>
     </dl>
-    <fieldset>
+    <fieldset class="fgroup">
       <div class="row"><legend class="flabel">Users of this space</legend></div>
       <div class="mlist" id="members">
         {{- range $sp.Users}}
@@ -113,7 +113,7 @@
       <p class="fhint">A user on this list can have keys that work in the buckets of the space. Taking a user off also takes these buckets off its keys.</p>
     </fieldset>
     <p class="banner bad" data-loses hidden></p>
-    <fieldset>
+    <fieldset class="fgroup">
       <div class="row"><legend class="flabel">Add a user</legend><input class="field grow" type="search" aria-label="Search NAS accounts" placeholder="Search NAS accounts" data-filter="cands" hidden></div>
       <div class="mlist cands" id="cands">
         {{- range .Accounts}}{{if not (has $sp.Users .)}}

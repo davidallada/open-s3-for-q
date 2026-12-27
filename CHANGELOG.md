@@ -7,6 +7,23 @@ behavior.
 
 ## [Unreleased]
 
+### Changed
+
+- Overview shows what needs attention above the storage, its address cards are smaller, and both have
+  the same layout in a small window.
+- Create bucket starts on a new folder, named after the bucket. It started on the first folder in the
+  space, whatever that held.
+
+### Fixed
+
+- After an update, the console could show the new page with the old version's styles, with huge icons
+  and a broken sidebar, when the browser went back to it or restored its tab.
+- Copy also copies when the console is open over plain HTTP. It only selected the text.
+- In Create key and Access, setting a level for all or for one bucket also picks that choice. Without
+  it, a key meant to be read only in one bucket could read and write in all of them.
+- A panel no longer has scroll bars beside it, and its labels no longer touch their lists. An access
+  key fits on one line in the user's panel.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
