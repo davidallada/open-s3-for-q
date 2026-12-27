@@ -7,6 +7,8 @@ behavior.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
 ### Changed
 
 - Overview shows what needs attention above the storage, its address cards are smaller, and both have
