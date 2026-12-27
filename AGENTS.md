@@ -52,7 +52,10 @@ in two steps:
    disagree.
 2. Once CI on `main` passes, Actions → **release** → Run workflow on `main`. It creates the tag
    `v<QPKG_VER>` and the release, with the package and `SHA256SUMS`, and attests the package. Do it
-   right away: App Center offers the new version from `main` as soon as the PR merges.
+   right away: once the PR merges, App Center can offer the new version from `main`. It reads a
+   store's feed at most once an hour, also when its Refresh is clicked, so the update may take that
+   long to show (seen on QuTS hero on 2026-12-27: no read 3,365 s after the last one, a read after
+   3,606 s; the time is in `/tmp/rssdoc/last_uptime_<store>_eng`).
 
 Pushing the tag `v<QPKG_VER>`, or making a release with that tag in GitHub, also starts
 `release.yml`. A draft release starts nothing until it is published. Every way, a tag that does not
