@@ -212,6 +212,14 @@ func (v *view) ShowErr() string {
 // panel it was made in), so it does not animate in again.
 func (v *view) Still() bool { return v.Posted || v.NewKey != nil || v.Q.Has("still") }
 
+// List is this page without a panel. Buckets keeps its space filter.
+func (v *view) List() string {
+	if in := v.Q.Get("in"); in != "" {
+		return v.Here + "?" + url.Values{"in": {in}}.Encode()
+	}
+	return v.Here
+}
+
 // Dismiss is this page without the message after a change: an open panel stays open.
 func (v *view) Dismiss() string {
 	q := maps.Clone(v.Q)
@@ -417,6 +425,9 @@ func (s *server) console(page string, do func(*http.Request, *view) (url.Values,
 			}
 			next, doErr := do(r, v)
 			if doErr == nil && next != nil {
+				if in := r.PostForm.Get("in"); in != "" { // Buckets' space filter
+					next.Set("in", in)
+				}
 				http.Redirect(w, r, v.Here+"?"+next.Encode(), http.StatusSeeOther)
 				return
 			}
@@ -819,6 +830,10 @@ func (s *server) createBucket(r *http.Request, _ *view) (url.Values, error) {
 			}
 		}
 		return nil, err
+	}
+	// The list must show the new bucket: a filter on another space ends here.
+	if f.Get("in") != b.Space {
+		f.Del("in")
 	}
 	return done("bucket-created", b.Name), nil
 }

@@ -1,5 +1,5 @@
 {{define "buckets"}}{{$in := .Q.Get "in"}}
-{{template "pagehead" (dict "title" "Buckets" "sub" "A bucket is a folder in a space, served over S3. Removing a bucket stops serving it, and its folder and files stay in the share." "pri" "Create bucket" "href" (and .State.Spaces (print .Path "/buckets?new=1")) "icon" "add")}}
+{{template "pagehead" (dict "title" "Buckets" "sub" "A bucket is a folder in a space, served over S3. Removing a bucket stops serving it, and its folder and files stay in the share." "pri" "Create bucket" "href" (and .State.Spaces (print .Path "/buckets?new=1" (and $in (print "&in=" (urlquery $in))))) "icon" "add")}}
 {{- if .Buckets}}
 <div class="card">
 <div class="cardh row"><h2 class="h2">Buckets</h2><span class="lbl">{{count (len .Buckets) "bucket" "buckets"}}{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span><span class="lbl push">Objects are plain files in the share</span></div>
@@ -20,10 +20,10 @@
   <tbody>
   {{- range .Buckets}}{{if or (not $in) (eq .Space $in)}}
     <tr data-row>
-      <td class="name wrap"><a href="{{$.Path}}/buckets?edit={{.Name}}">{{.Name}}</a><div class="lbl mono">{{.Path}}</div></td>
+      <td class="name wrap"><a href="{{$.Path}}/buckets?edit={{.Name}}{{with $in}}&amp;in={{.}}{{end}}">{{.Name}}</a><div class="lbl mono">{{.Path}}</div></td>
       <td>{{.Space}}</td>
       <td class="sub wrap">{{few .Users}}</td>
-      <td class="wrap">{{if .Closed}}<span class="badge bad">Not served</span><form method="post" action="{{$.Path}}/buckets/retry"><button class="btn sm quiet">Retry</button></form><div class="lbl">{{.Closed}}</div>{{else}}<span class="badge ok">Served</span>{{end}}</td>
+      <td class="wrap">{{if .Closed}}<span class="badge bad">Not served</span><form method="post" action="{{$.Path}}/buckets/retry">{{template "in" $}}<button class="btn sm quiet">Retry</button></form><div class="lbl">{{.Closed}}</div>{{else}}<span class="badge ok">Served</span>{{end}}</td>
     </tr>
   {{- end}}{{end}}
   </tbody>
@@ -43,11 +43,11 @@
 {{- else}}{{with .Bucket (.Q.Get "edit")}}
 {{- $badge := "ok"}}{{$state := "Served"}}{{if .Closed}}{{$badge = "bad"}}{{$state = "Not served"}}{{end}}
 <div class="scrim panel{{if $.Still}} still{{end}}"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
-  {{template "panelhead" (dict "close" $.Here "icon" "inventory-2" "title" .Name "sub" (print "Bucket in the space " .Space) "badge" $badge "state" $state)}}
+  {{template "panelhead" (dict "close" $.List "icon" "inventory-2" "title" .Name "sub" (print "Bucket in the space " .Space) "badge" $badge "state" $state)}}
   <div class="dlg-b">
     {{if not ($.Q.Has "remove")}}{{template "ferr" $}}{{end}}
     {{- if .Closed}}
-    <div class="banner bad"><span class="grow">Not served: {{.Closed}}.</span><form method="post" action="{{$.Path}}/buckets/retry"><input type="hidden" name="edit" value="{{.Name}}"><button class="btn sm">Retry</button></form></div>
+    <div class="banner bad"><span class="grow">Not served: {{.Closed}}.</span><form method="post" action="{{$.Path}}/buckets/retry">{{template "in" $}}<input type="hidden" name="edit" value="{{.Name}}"><button class="btn sm">Retry</button></form></div>
     {{- end}}
     <dl class="kv">
       <dt>S3 address</dt><dd class="row">{{if $.Endpoint}}{{template "copy" (dict "id" "bucket-url" "value" .URL)}}{{else}}{{template "noaddress"}}{{end}}</dd>
@@ -62,9 +62,9 @@
       {{- end}}
       <p class="fhint">Every user of the space {{.Space}} can use this bucket, with a key that reaches it. A key reads and writes every bucket of its user's spaces unless it is limited to some, or to read only.</p>
     </div>
-    <div class="dangerzone"><span class="sub">Removing the bucket stops serving it. The folder and its files stay in the share.</span><a class="btn danger" href="{{$.Path}}/buckets?edit={{.Name}}&amp;remove={{.Name}}&amp;still=1">Remove bucket</a></div>
+    <div class="dangerzone"><span class="sub">Removing the bucket stops serving it. The folder and its files stay in the share.</span><a class="btn danger" href="{{$.Path}}/buckets?edit={{.Name}}&amp;remove={{.Name}}&amp;still=1{{with $in}}&amp;in={{.}}{{end}}">Remove bucket</a></div>
   </div>
-  {{template "formfoot" (dict "close" $.Here "sec" "Close")}}
+  {{template "formfoot" (dict "close" $.List "sec" "Close")}}
 </div></div>
 {{- end}}
 {{- with .Bucket (.Q.Get "remove")}}
@@ -77,7 +77,8 @@
 <form method="post" action="{{.Path}}/buckets">
   <button class="vh" tabindex="-1" aria-hidden="true">Create bucket</button>
   <input type="hidden" name="new" value="1">
-  {{template "panelhead" (dict "close" .Here "icon" "inventory-2" "title" "Create bucket")}}
+  {{template "in" .}}
+  {{template "panelhead" (dict "close" .List "icon" "inventory-2" "title" "Create bucket")}}
   <div class="dlg-b">
     {{template "ferr" .}}
     <div class="fgroup">
@@ -106,7 +107,7 @@
     </div>
     {{with $sp}}<p class="banner note"><span>Files will be in the folder you pick, in <span class="mono">{{.Path}}</span>. Every user of the space {{.Name}} can use the bucket.</span></p>{{end}}
   </div>
-  {{template "formfoot" (dict "close" .Here "sec" "Cancel" "pri" "Create bucket" "picon" "add")}}
+  {{template "formfoot" (dict "close" .List "sec" "Cancel" "pri" "Create bucket" "picon" "add")}}
 </form>
 </div></div>
 {{end}}

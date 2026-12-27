@@ -55,6 +55,9 @@ How both work without the script:
   one (`/buckets?remove=<name>`, typed by hand: no link leads there) goes back to the list. Create key
   opened from a user's panel goes back the same way: its Cancel and close icon lead to the user's
   panel, and its form posts `user`, so a refused key keeps that way back.
+  Buckets' space filter (`in`) is not the panel's: the links and forms of a bucket's panel, its confirm
+  and Create bucket carry it, so the list has it again after them. Only a bucket created in another
+  space ends it, so that the list shows the new bucket.
 - **Where a change lands.** After Revoke key, and after saving a key's Access, on the user's panel, still, with the toast. After
   Remove user, on the list with the toast: the panel's item is gone. New key's Done always leads to
   the user's panel with the toast, where the new key is in the list, whether Create key was opened
