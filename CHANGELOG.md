@@ -7,6 +7,11 @@ behavior.
 
 ## [Unreleased]
 
+### Fixed
+
+- Activity says what the backup keeps as the Backup page does. It said only "keeping 30", without the
+  last backup of each day. Entries written before stay as they are.
+
 ## [0.6.2] - 2026-12-27
 
 ### Changed

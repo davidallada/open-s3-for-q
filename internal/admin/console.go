@@ -63,6 +63,7 @@ var consoleTemplate = template.Must(template.New("").Funcs(template.FuncMap{
 		return fmt.Sprintf("%s +%d more", strings.Join(list[:3], ", "), len(list)-3)
 	},
 	"count": count,
+	"kept":  kept,
 	"dict":  dict,
 }).ParseFS(files, "templates/*.html"))
 
@@ -72,6 +73,15 @@ func count(n int, one, many string) string {
 		return "1 " + one
 	}
 	return fmt.Sprintf("%d %s", n, many)
+}
+
+// kept is what the backup keeps when it is set to n, by the rule in internal/backup.
+func kept(n int) string {
+	s := "newest " + count(n, "backup", "backups")
+	if n > 1 {
+		s += fmt.Sprintf(", and the last one of each of the newest %d days with a backup", n)
+	}
+	return s
 }
 
 // dict makes the arguments of a partial from pairs of a name and a value.
@@ -1064,9 +1074,9 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 				return "", refuse("The folder %s is not there now: its share cannot be read: %w. Pick another folder, or bring its share back.", dir, err)
 			}
 		}
-		did := fmt.Sprintf("Backup set up: into %s, keeping %d", dir, keep)
+		did := fmt.Sprintf("Backup set up: into %s, keeping the %s", dir, kept(keep))
 		if old := state.Backup; old != nil {
-			did, next = fmt.Sprintf("Backup changed: into %s, keeping %d", dir, keep), url.Values{"done": {"backup-saved"}}
+			did, next = fmt.Sprintf("Backup changed: into %s, keeping the %s", dir, kept(keep)), url.Values{"done": {"backup-saved"}}
 			if old.Password != password {
 				did += "; password changed"
 			}

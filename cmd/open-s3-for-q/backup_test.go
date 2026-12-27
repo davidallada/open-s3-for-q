@@ -279,7 +279,7 @@ func TestConsoleSetUpBackupIsRecorded(t *testing.T) {
 	s, folder := backupSite(t)
 	browser := s.start().adminClient(t)
 	browser.done("/backup", setUp())
-	browser.page("/activity", "Backup set up: into "+folder+", keeping 30.")
+	browser.page("/activity", "Backup set up: into "+folder+", keeping the newest 30 backups, and the last one of each of the newest 30 days with a backup.")
 }
 
 // The password is in no answer: not the API's state, a page, a panel, a refused form or Activity.
@@ -369,7 +369,7 @@ func TestConsoleChangeBackupKeepsThePassword(t *testing.T) {
 	if got := s.saved().Backup; got == nil || *got != (registry.Backup{Folder: folder, Password: backupPassword, Keep: 7}) {
 		t.Errorf("Backup = %+v, want 7 kept and the password as it was", got)
 	}
-	browser.page("/activity", "Backup changed: into "+folder+", keeping 7.")
+	browser.page("/activity", "Backup changed: into "+folder+", keeping the newest 7 backups, and the last one of each of the newest 7 days with a backup.")
 }
 
 // A new password on Change backup is saved, and Activity says it changed.
@@ -385,7 +385,7 @@ func TestConsoleChangeBackupPassword(t *testing.T) {
 	if got := s.saved().Backup; got == nil || got.Password != "another long password" {
 		t.Error("the new password is not saved")
 	}
-	browser.page("/activity", "Backup changed: into "+folder+", keeping 30; password changed.")
+	browser.page("/activity", "Backup changed: into "+folder+", keeping the newest 30 backups, and the last one of each of the newest 30 days with a backup; password changed.")
 }
 
 // Turn off backup is a confirm over the Change backup panel; Keep backup leads back to the panel.
