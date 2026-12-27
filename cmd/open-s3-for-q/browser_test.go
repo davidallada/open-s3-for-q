@@ -110,6 +110,32 @@ func TestConsoleInBrowser(t *testing.T) {
 		b.at(console + "/spaces")
 	})
 
+	t.Run("Enter in a filter does not send the form around it", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/spaces?new=1&share=Work")
+		b.want(`window.sent = 0, addEventListener("submit", e => { e.preventDefault(); sent++ }), true`, true)
+		b.fill(`[data-filter=shares]`, "wo")
+		b.enter()
+		b.want(`sent`, 0.0)
+	})
+
+	t.Run("Tab stays in an open panel", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/buckets?edit=traces&still=1")
+		b.want(`window.outside = [], addEventListener("focusin", e => { if (!e.target.closest(".dlg")) outside.push(e.target.innerText) }), true`, true)
+		for range 20 {
+			b.next()
+		}
+		b.want(`outside`, []any{})
+	})
+
+	t.Run("a message over an open panel can be dismissed", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/users?user=alice&still=1&done=key-revoked&name=old")
+		b.click(`.toast a`)
+		b.shows(`.toast`)
+	})
+
 	t.Run("Escape on a confirm goes back to its panel", func(t *testing.T) {
 		b := chrome.tab(t)
 		b.open(console + "/buckets?edit=traces&remove=traces&still=1")
@@ -265,6 +291,14 @@ func TestConsoleInBrowser(t *testing.T) {
 		b.want(`[...new FormData(document.querySelector("[data-members]")).getAll("users")]`, []any{"metrics-svc", "logs-svc", "bob"})
 	})
 
+	t.Run("the first click on Add after a search adds the user", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/spaces?edit=metrics")
+		b.fill(`[data-filter=cands]`, "bob")
+		b.click(`.mrow:has([value=bob]) [data-add]`)
+		b.shows(`#members .mrow:has([value=bob]) .badge`, "New")
+	})
+
 	t.Run("Add NAS user starts in its filter, also when the script is late", func(t *testing.T) {
 		b := chrome.tab(t)
 		b.must("Emulation.setScriptExecutionDisabled", map[string]any{"value": true})
@@ -291,5 +325,18 @@ func TestConsoleInBrowser(t *testing.T) {
 		b.click(`.dlg-f button`)
 		b.at(console + "/spaces?done=space-registered&name=books")
 		b.shows(`.toast span`, "Space books registered. Next: create a bucket in it.")
+	})
+
+	t.Run("a long bucket name wraps in every panel", func(t *testing.T) {
+		b := chrome.tab(t)
+		long := strings.Repeat("b", 63)
+		b.open(console + "/buckets?new=1&space=scratch")
+		b.fill("#name", long)
+		b.click(`.dlg-f button`)
+		b.at(console + "/buckets?done=bucket-created&name=" + long)
+		for _, panel := range []string{"/buckets?edit=" + long + "&remove=" + long, "/spaces?edit=scratch", "/users?key=tester"} {
+			b.open(console + panel)
+			b.want(`document.fonts.ready.then(() => [...document.querySelectorAll(".dlg, .dlg :is(div, h2, p, dd, label)")].filter(e => e.scrollWidth > e.clientWidth).map(e => e.className))`, []any{})
+		}
 	})
 }

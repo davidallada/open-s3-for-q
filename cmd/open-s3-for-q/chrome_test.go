@@ -240,9 +240,13 @@ func (b tab) fill(selector, text string) {
 	b.must("Input.insertText", map[string]any{"text": text})
 }
 
-func (b tab) escape() {
+func (b tab) escape() { b.t.Helper(); b.press("Escape", 27, "") }
+func (b tab) enter()  { b.t.Helper(); b.press("Enter", 13, "\r") }
+func (b tab) next()   { b.t.Helper(); b.press("Tab", 9, "") }
+
+// press presses a key, by its name, its Windows key code and the text it types.
+func (b tab) press(key string, code int, text string) {
 	b.t.Helper()
-	for _, typ := range []string{"rawKeyDown", "keyUp"} {
-		b.must("Input.dispatchKeyEvent", map[string]any{"type": typ, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
-	}
+	b.must("Input.dispatchKeyEvent", map[string]any{"type": "keyDown", "key": key, "code": key, "windowsVirtualKeyCode": code, "text": text})
+	b.must("Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key, "code": key, "windowsVirtualKeyCode": code})
 }

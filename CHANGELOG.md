@@ -11,6 +11,11 @@ behavior.
 
 - The App Center feed says that the volume can be picked, so that App Center asks for it at an
   install from the store on a NAS with more than one. It also has the date of the version.
+- Enter in a filter inside a panel sent the form around it: in Register space it registered the space,
+  and in a space's panel it saved the users. It does nothing now.
+- In a space's panel, the first click on Add after a search did nothing.
+- Tab stays in an open panel. It went on into the page under it.
+- A long bucket name wraps in the panels. It ran out of them.
 
 ## [0.6.1] - 2026-12-27
 
