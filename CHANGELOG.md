@@ -7,6 +7,11 @@ behavior.
 
 ## [Unreleased]
 
+### Fixed
+
+- The App Center feed says that the volume can be picked, so that App Center asks for it at an
+  install from the store on a NAS with more than one. It also has the date of the version.
+
 ## [0.6.1] - 2026-12-27
 
 ### Changed
