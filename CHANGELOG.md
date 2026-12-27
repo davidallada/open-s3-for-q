@@ -7,6 +7,12 @@ behavior.
 
 ## [Unreleased]
 
+### Changed
+
+- The backup also keeps the last one of each day, for as many days as backups are kept. Before, only
+  the newest were kept, so one hour with many changes could push out a month of daily backups. The
+  folder can hold up to twice as many files.
+
 ### Fixed
 
 - The App Center feed says that the volume can be picked, so that App Center asks for it at an

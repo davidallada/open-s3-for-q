@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,9 +26,8 @@ const pattern = "open-s3-for-q-state-*.tar.age"
 // A variable so tests can lower it: under the race detector the default takes about 6 s.
 var WorkFactor int
 
-// Write writes one backup of stateDir into b.Folder, then deletes older backups
-// there so that b.Keep remain (at least 1), always keeping the one just written,
-// and the temp files of older backups that never finished. Its caller runs one
+// Write writes one backup of stateDir into b.Folder, then deletes the older backups
+// there that outdated names, and the temp files of older backups that never finished. Its caller runs one
 // Write at a time. It returns the new file's name; a name with an error means
 // the backup was written but older ones were not deleted.
 //
@@ -159,11 +159,30 @@ func Write(stateDir string, b registry.Backup) (string, error) {
 			leftovers = append(leftovers, e.Name())
 		}
 	}
-	// Keep counts the new backup, and is at least 1: registry.Open does not check a hand-edited Keep.
-	for _, old := range append(leftovers, backups[:max(len(backups)+1-max(b.Keep, 1), 0)]...) {
+	for _, old := range append(leftovers, outdated(name, backups, b.Keep)...) {
 		if err := os.Remove(filepath.Join(b.Folder, old)); err != nil {
 			return name, fmt.Errorf("older backups could not be deleted: %w", err)
 		}
 	}
 	return name, nil
+}
+
+// outdated returns which of the other backups, oldest first, to delete once name is written. The
+// newest keep stay, counting name, and so does the last one of each of the newest keep days with a
+// backup (UTC), counting name's day, so that many changes in one day do not push out the days before
+// it. Only the names count, not the clock. A keep below 1, from a registry.json edited by hand, is 1.
+func outdated(name string, others []string, keep int) []string {
+	keep = max(keep, 1)
+	day := func(name string) string { d, _, _ := strings.Cut(name, "T"); return d }
+	days := map[string]bool{day(name): true}
+	var old []string
+	for i, other := range slices.Backward(others) {
+		lastOfDay := !days[day(other)]
+		days[day(other)] = true
+		if len(others)-i < keep || lastOfDay && len(days) <= keep {
+			continue
+		}
+		old = append(old, other)
+	}
+	return old
 }
