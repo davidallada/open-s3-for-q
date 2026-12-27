@@ -16,7 +16,7 @@
       {{- if .File}}<dt>File</dt><dd class="mono">{{.Folder}}/{{.File}}</dd>{{end}}
       {{- end}}
       <dt>Folder</dt><dd class="mono">{{$b.Folder}}</dd>
-      <dt>Kept</dt><dd>The newest {{count $b.Keep "backup" "backups"}}{{if gt $b.Keep 1}}, and the last one of each of the newest {{$b.Keep}} days with a backup{{end}}</dd>
+      <dt>Kept</dt><dd>The {{kept $b.Keep}}</dd>
     </dl>
   </div>
 </div>

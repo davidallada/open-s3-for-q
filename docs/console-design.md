@@ -55,6 +55,9 @@ How both work without the script:
   one (`/buckets?remove=<name>`, typed by hand: no link leads there) goes back to the list. Create key
   opened from a user's panel goes back the same way: its Cancel and close icon lead to the user's
   panel, and its form posts `user`, so a refused key keeps that way back.
+  Buckets' space filter (`in`) is not the panel's: the links and forms of a bucket's panel, its confirm
+  and Create bucket carry it, so the list has it again after them. Only a bucket created in another
+  space ends it, so that the list shows the new bucket.
 - **Where a change lands.** After Revoke key, and after saving a key's Access, on the user's panel, still, with the toast. After
   Remove user, on the list with the toast: the panel's item is gone. New key's Done always leads to
   the user's panel with the toast, where the new key is in the list, whether Create key was opened
@@ -140,8 +143,8 @@ One name per action, kept through its whole flow. `<name>` is the item's name.
 | Revoke a key | "Revoke key", in the user's panel | Revoke the key `<label or access key>`? | Revoke key | Keep key | Key `<name>` revoked. |
 | Show a key's secret again | "Show secret", on a key row of the user's panel | Secret of the key `<label or access key>` | Done | none | none: nothing changed. Activity: Secret of the key `<name>` of `<user>` shown. |
 | Retry not-served buckets | "Retry" | n/a | Retry | n/a | Retried: every bucket is served. / Retried: some buckets are still not served. |
-| Set up the backup | "Set up backup" | Set up backup | Set up backup | Cancel | Backup set up. The first backup is being written now. Activity: Backup set up: into `<folder>`, keeping `<n>`. |
-| Change the backup | "Change backup" | Change backup | Save backup | Cancel | Backup saved. A backup is being written now. Activity: Backup changed: into `<folder>`, keeping `<n>`, with "; password changed" when it did. Never the password. |
+| Set up the backup | "Set up backup" | Set up backup | Set up backup | Cancel | Backup set up. The first backup is being written now. Activity: Backup set up: into `<folder>`, keeping the newest `<n>` backups, and the last one of each of the newest `<n>` days with a backup. |
+| Change the backup | "Change backup" | Change backup | Save backup | Cancel | Backup saved. A backup is being written now. Activity: Backup changed: into `<folder>`, keeping `<the same>`, with "; password changed" when it did. Never the password. |
 | Turn off the backup | "Turn off backup", in the Change backup panel's danger zone | Turn off the backup? | Turn off backup | Keep backup | Backup turned off. The backups already written stay in their folder. Activity: Backup turned off. |
 
 Confirm titles are "Remove the `<kind>` `<name>`?", "Revoke the key `<name>`?" or "Turn off the backup?". The buttons are

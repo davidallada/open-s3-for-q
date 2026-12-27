@@ -63,6 +63,7 @@ var consoleTemplate = template.Must(template.New("").Funcs(template.FuncMap{
 		return fmt.Sprintf("%s +%d more", strings.Join(list[:3], ", "), len(list)-3)
 	},
 	"count": count,
+	"kept":  kept,
 	"dict":  dict,
 }).ParseFS(files, "templates/*.html"))
 
@@ -72,6 +73,15 @@ func count(n int, one, many string) string {
 		return "1 " + one
 	}
 	return fmt.Sprintf("%d %s", n, many)
+}
+
+// kept is what the backup keeps when it is set to n, by the rule in internal/backup.
+func kept(n int) string {
+	s := "newest " + count(n, "backup", "backups")
+	if n > 1 {
+		s += fmt.Sprintf(", and the last one of each of the newest %d days with a backup", n)
+	}
+	return s
 }
 
 // dict makes the arguments of a partial from pairs of a name and a value.
@@ -201,6 +211,19 @@ func (v *view) ShowErr() string {
 // refused form, a link back to it, or the new key that replaces the Create key
 // panel it was made in), so it does not animate in again.
 func (v *view) Still() bool { return v.Posted || v.NewKey != nil || v.Q.Has("still") }
+
+// Link is this page with a query, given as pairs of a name and a value; with none, no panel is open.
+// Buckets keeps its space filter.
+func (v *view) Link(pairs ...string) string {
+	if in := v.Q.Get("in"); in != "" {
+		pairs = append(pairs, "in", in)
+	}
+	link, sep := v.Here, "?"
+	for i := 0; i < len(pairs); i += 2 {
+		link, sep = link+sep+pairs[i]+"="+url.QueryEscape(pairs[i+1]), "&"
+	}
+	return link
+}
 
 // Dismiss is this page without the message after a change: an open panel stays open.
 func (v *view) Dismiss() string {
@@ -407,6 +430,9 @@ func (s *server) console(page string, do func(*http.Request, *view) (url.Values,
 			}
 			next, doErr := do(r, v)
 			if doErr == nil && next != nil {
+				if in := r.PostForm.Get("in"); in != "" { // Buckets' space filter
+					next.Set("in", in)
+				}
 				http.Redirect(w, r, v.Here+"?"+next.Encode(), http.StatusSeeOther)
 				return
 			}
@@ -810,6 +836,10 @@ func (s *server) createBucket(r *http.Request, _ *view) (url.Values, error) {
 		}
 		return nil, err
 	}
+	// The list must show the new bucket: a filter on another space ends here.
+	if f.Get("in") != b.Space {
+		f.Del("in")
+	}
 	return done("bucket-created", b.Name), nil
 }
 
@@ -1064,9 +1094,9 @@ func (s *server) setBackup(r *http.Request, v *view) (url.Values, error) {
 				return "", refuse("The folder %s is not there now: its share cannot be read: %w. Pick another folder, or bring its share back.", dir, err)
 			}
 		}
-		did := fmt.Sprintf("Backup set up: into %s, keeping %d", dir, keep)
+		did := fmt.Sprintf("Backup set up: into %s, keeping the %s", dir, kept(keep))
 		if old := state.Backup; old != nil {
-			did, next = fmt.Sprintf("Backup changed: into %s, keeping %d", dir, keep), url.Values{"done": {"backup-saved"}}
+			did, next = fmt.Sprintf("Backup changed: into %s, keeping the %s", dir, kept(keep)), url.Values{"done": {"backup-saved"}}
 			if old.Password != password {
 				did += "; password changed"
 			}

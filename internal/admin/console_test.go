@@ -537,3 +537,69 @@ func TestConsoleDismissKeepsThePanel(t *testing.T) {
 		})
 	}
 }
+
+// Buckets shown for one space stay so through a bucket's panel, its confirm and Create bucket: every
+// link and form there carries the space filter, and so does the page a change leads to.
+func TestConsoleBucketsKeepTheSpaceFilter(t *testing.T) {
+	nas := &platform.Fake{AdminSessions: []string{adminSID}}
+	stateDir := t.TempDir()
+	_, reg, history := testServerOn(t, nas, stateDir, nil)
+	for _, name := range []string{"here", "other"} {
+		if err := reg.AddSpace(registry.Space{Name: name, Path: t.TempDir()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := reg.AddBucket(registry.Bucket{Name: "photos", Space: "here", Dir: "photos"}); err != nil {
+		t.Fatal(err)
+	}
+	// Not served, so that the row and the panel have their Retry form too.
+	h := New(reg, nas, stateDir, func() error { return nil }, func() {}, func() *BackupResult { return nil },
+		func() map[string]string { return map[string]string{"photos": "its folder is missing"} },
+		func() map[string]time.Time { return nil }, history, S3{Scheme: "http", Port: "7070"})
+
+	links := regexp.MustCompile(`<a [^>]*href="` + Path + `(/buckets\?[^"]*)"`)
+	for path, want := range map[string][]string{
+		"/buckets?in=here":                           {"/buckets?new=1&in=here", "/buckets?edit=photos&in=here"},
+		"/buckets?in=here&edit=photos":               {"/buckets?in=here", "/buckets?edit=photos&remove=photos&still=1&in=here"},
+		"/buckets?in=here&edit=photos&remove=photos": {"/buckets?edit=photos&still=1&in=here"},
+		"/buckets?in=here&remove=photos":             {"/buckets?in=here"},
+		"/buckets?in=here&new=1":                     {"/buckets?in=here"},
+	} {
+		t.Run(path, func(t *testing.T) {
+			body := call(t, h, "GET", path, "", nil).Body.String()
+			var got []string
+			for _, m := range links.FindAllStringSubmatch(body, -1) {
+				link := html.UnescapeString(m[1])
+				if !strings.Contains(link, "in=here") {
+					t.Errorf("GET %s links to %s, without the filter", path, link)
+				}
+				got = append(got, link)
+			}
+			for _, link := range want {
+				if !slices.Contains(got, link) {
+					t.Errorf("GET %s links to %q, want %s among them", path, got, link)
+				}
+			}
+			forms, carried := strings.Count(body, `<form method="post"`), strings.Count(body, `<input type="hidden" name="in" value="here">`)
+			if forms == 0 || forms != carried {
+				t.Errorf("GET %s has %d forms, and %d carry the filter", path, forms, carried)
+			}
+		})
+	}
+
+	for _, change := range []struct{ path, fields, want string }{
+		{"/buckets/retry", "in=here", "/buckets?done=still-closed&in=here"},
+		{"/buckets/retry", "in=here&edit=photos", "/buckets?edit=photos&in=here&still=1"},
+		{"/buckets/remove", "in=here&edit=photos&remove=photos", "/buckets?done=bucket-removed&in=here&name=photos"},
+		{"/buckets", "in=here&new=1&name=first&space=here&folder=/new", "/buckets?done=bucket-created&in=here&name=first"},
+		// Kept, the filter would leave the new bucket out of the list.
+		{"/buckets", "in=here&new=1&name=second&space=other&folder=/new", "/buckets?done=bucket-created&name=second"},
+	} {
+		t.Run(change.path+" "+change.fields, func(t *testing.T) {
+			rec := call(t, h, "POST", change.path, form, strings.NewReader(change.fields))
+			if got := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || got != Path+change.want {
+				t.Errorf("POST %s with %s = %d to %q, want 303 to %s", change.path, change.fields, rec.Code, got, Path+change.want)
+			}
+		})
+	}
+}

@@ -143,6 +143,19 @@ func TestConsoleInBrowser(t *testing.T) {
 		b.at(console + "/buckets?edit=traces&still=1")
 	})
 
+	t.Run("Buckets' space filter stays when a panel closes", func(t *testing.T) {
+		b := chrome.tab(t)
+		b.open(console + "/buckets?in=metrics")
+		const names, create, closes = `#buckets-table .name a`, `.head .btn.pri`, `.dlg-f a[data-close]`
+		for opens, closing := range map[string]string{names: "Close", create: "Cancel"} {
+			b.click(opens)
+			b.shows(closes, closing)
+			b.click(closes)
+			b.at(console + "/buckets?in=metrics")
+			b.shows(names, "metrics-store", "log-chunks", "traces")
+		}
+	})
+
 	t.Run("a panel fades out, not with reduced motion", func(t *testing.T) {
 		for _, motion := range []string{"no-preference", "reduce"} {
 			b := chrome.tab(t)
