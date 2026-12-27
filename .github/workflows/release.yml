@@ -42,6 +42,7 @@ jobs:
               fi
               exit 1
             fi
+            git tag "v$v" # only in this checkout: Go puts it into the binary, and the console shows it
             echo "tag=v$v" >> "$GITHUB_OUTPUT"
           else
             [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "tag $GITHUB_REF_NAME != v$v (qpkg/qpkg.cfg)"; exit 1; }

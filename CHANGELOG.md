@@ -131,6 +131,8 @@ behavior.
 - Escape in a search or filter field that has text clears the text. In a panel it closed the panel,
   and what was ticked was lost. In an empty field it still closes the panel.
 - Overview no longer scrolls sideways in a window narrower than about 450 px.
+- The console shows the version of the release, such as `v0.6.0`. It showed
+  `v0.0.0-20261219162812-7a05287a1065` for 0.5.5: a date and a commit.
 
 ## [0.5.5] - 2026-12-19
 
