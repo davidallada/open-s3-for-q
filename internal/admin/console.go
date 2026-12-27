@@ -3,6 +3,7 @@ package admin
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"embed"
 	"errors"
 	"fmt"
@@ -30,6 +31,13 @@ import (
 //go:embed static templates
 var files embed.FS
 
+// contentHash is the hash of an embedded file: its ETag, and a part of its address in the pages, so that
+// a page never gets the file of another version, not even one the browser takes from its cache unasked.
+func contentHash(name string) (string, error) {
+	data, err := files.ReadFile(name)
+	return fmt.Sprintf("%x", sha256.Sum256(data)), err
+}
+
 // pages are the console's pages, in the order the navigation lists them.
 var pages = []struct{ Name, Path, Title string }{
 	{"overview", "/", "Overview"},
@@ -43,6 +51,7 @@ var pages = []struct{ Name, Path, Title string }{
 
 var consoleTemplate = template.Must(template.New("").Funcs(template.FuncMap{
 	"pages": func() any { return pages },
+	"hash":  contentHash,
 	"join":  strings.Join,
 	"lower": strings.ToLower,
 	"has":   slices.Contains[[]string],

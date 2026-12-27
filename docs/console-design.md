@@ -11,7 +11,9 @@ means `internal/admin/static/console.js`.
 
 - Pages are rendered on the server: Go templates, one stylesheet, one small script, all embedded.
   The browser keeps the stylesheet, the script and the fonts, and asks on every page whether they
-  changed (an `ETag` of the content, with `no-cache`), so an upgrade never shows old ones.
+  changed (an `ETag` of the content, with `no-cache`). Pages name the stylesheet and the script with
+  that hash (`hash`, `internal/admin/console.go`): on Back, or when it restores a tab, a browser takes
+  a kept file without asking, and a page of a new version would get the look of the old one.
 - Every action is a link or a form, and works without the script. The script only adds comfort
   (copy, filter, paging, Escape, the panel's fade-out).
 - The content policy is `default-src 'self'` (set in `console`, `internal/admin/console.go`). No inline

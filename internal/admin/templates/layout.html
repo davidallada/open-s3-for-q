@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}: Open S3 for Q</title>
-<link rel="stylesheet" href="{{.Path}}/static/console.css">
-<script src="{{.Path}}/static/console.js" defer></script>
+<link rel="stylesheet" href="{{.Path}}/static/console.css?{{hash "static/console.css"}}">
+<script src="{{.Path}}/static/console.js?{{hash "static/console.js"}}" defer></script>
 </head>
 <body>
 {{template "sprite"}}

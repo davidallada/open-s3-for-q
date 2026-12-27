@@ -252,6 +252,20 @@ func TestAPIRequestWithoutItsFieldChangesNothing(t *testing.T) {
 	}
 }
 
+// A page names its stylesheet and script by their content, so that after an upgrade a browser does not
+// use the ones it kept: going back to a page, it takes them without asking.
+func TestPagesNameStaticFilesByContent(t *testing.T) {
+	h, _, _ := testServer(t, func() error { return nil })
+	page := call(t, h, "GET", "/", "", nil).Body.String()
+	for _, file := range []string{"/static/console.css", "/static/console.js"} {
+		_, after, _ := strings.Cut(page, `"`+Path+file+"?")
+		hash, _, _ := strings.Cut(after, `"`)
+		if etag := call(t, h, "GET", file+"?"+hash, "", nil).Header().Get("ETag"); hash == "" || etag != `"`+hash+`"` {
+			t.Errorf("the page has %s?%s, whose ETag is %s; want the same hash in both", file, hash, etag)
+		}
+	}
+}
+
 // A static file is sent again only when it is not the one the browser has: the browser asks each time,
 // so an upgrade's files are used at once.
 func TestStaticFilesAreSentOnce(t *testing.T) {
