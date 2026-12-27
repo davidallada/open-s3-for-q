@@ -91,7 +91,7 @@
     <p class="banner bad" id="confirm-body">{{template "sym" "warning"}}<span>{{.body}}</span></p>
     <p class="banner note">{{.note}}</p>
   </div>
-  <div class="dlg-f"><a class="btn" href="{{if .edit}}{{.v.Here}}?{{$panel}}={{.edit}}&amp;still=1{{with .v.Q.Get "in"}}&amp;in={{.}}{{end}}{{else}}{{.v.List}}{{end}}" data-close>{{.keep}}</a>{{with .del}}<button class="btn del">{{.}}</button>{{end}}</div>
+  <div class="dlg-f"><a class="btn" href="{{if .edit}}{{.v.Link $panel .edit "still" "1"}}{{else}}{{.v.Link}}{{end}}" data-close>{{.keep}}</a>{{with .del}}<button class="btn del">{{.}}</button>{{end}}</div>
 </form>
 </div></div>
 {{- end}}

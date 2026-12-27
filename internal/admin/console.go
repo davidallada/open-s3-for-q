@@ -212,12 +212,17 @@ func (v *view) ShowErr() string {
 // panel it was made in), so it does not animate in again.
 func (v *view) Still() bool { return v.Posted || v.NewKey != nil || v.Q.Has("still") }
 
-// List is this page without a panel. Buckets keeps its space filter.
-func (v *view) List() string {
+// Link is this page with a query, given as pairs of a name and a value; with none, no panel is open.
+// Buckets keeps its space filter.
+func (v *view) Link(pairs ...string) string {
 	if in := v.Q.Get("in"); in != "" {
-		return v.Here + "?" + url.Values{"in": {in}}.Encode()
+		pairs = append(pairs, "in", in)
 	}
-	return v.Here
+	link, sep := v.Here, "?"
+	for i := 0; i < len(pairs); i += 2 {
+		link, sep = link+sep+pairs[i]+"="+url.QueryEscape(pairs[i+1]), "&"
+	}
+	return link
 }
 
 // Dismiss is this page without the message after a change: an open panel stays open.
