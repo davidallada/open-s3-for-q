@@ -47,13 +47,13 @@
   <div class="dlg-b">
     {{if not ($.Q.Has "remove")}}{{template "ferr" $}}{{end}}
     {{- if .Closed}}
-    <div class="banner bad"><span class="grow">{{.Closed}}</span><form method="post" action="{{$.Path}}/buckets/retry"><input type="hidden" name="edit" value="{{.Name}}"><button class="btn sm">Retry</button></form></div>
+    <div class="banner bad"><span class="grow">Not served: {{.Closed}}.</span><form method="post" action="{{$.Path}}/buckets/retry"><input type="hidden" name="edit" value="{{.Name}}"><button class="btn sm">Retry</button></form></div>
     {{- end}}
     <dl class="kv">
       <dt>S3 address</dt><dd class="row">{{if $.Endpoint}}{{template "copy" (dict "id" "bucket-url" "value" .URL)}}{{else}}{{template "noaddress"}}{{end}}</dd>
       <dt>Files are in</dt><dd class="mono">{{.Path}}</dd>
     </dl>
-    <div>
+    <div class="fgroup">
       <div class="row"><span class="flabel">Who can use it</span><span class="lbl">{{count (len .Users) "user" "users"}}</span><a class="push" href="{{$.Path}}/spaces?edit={{.Space}}">Change the space's users</a></div>
       {{- if .Users}}
       <div class="mlist">
@@ -98,10 +98,10 @@
     <div class="fgroup">
       <label class="flabel" for="folder">Folder</label>
       <select class="field wide" id="folder" name="folder" aria-describedby="folder-hint">
+        <option value="/new">A new folder, named after the bucket</option>
         {{- range .Folders}}<option value="{{.}}"{{if eq . ($.Q.Get "folder")}} selected{{end}}>{{.}}</option>{{end}}
-        <option value="/new"{{if eq (.Q.Get "folder") "/new"}} selected{{end}}>A new folder, named after the bucket</option>
       </select>
-      <span class="fhint" id="folder-hint">A free folder in the space, or a new one made there with the bucket's name. A new folder takes the share's permissions.</span>
+      <span class="fhint" id="folder-hint">A new folder is made in the space and takes the share's permissions. Or pick a free one that is there: its files are then served.</span>
       {{with .FolderErr}}<p class="ferr">The folders cannot be listed: {{.}}</p>{{end}}
     </div>
     {{with $sp}}<p class="banner note"><span>Files will be in the folder you pick, in <span class="mono">{{.Path}}</span>. Every user of the space {{.Name}} can use the bucket.</span></p>{{end}}

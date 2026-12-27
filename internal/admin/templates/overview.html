@@ -1,7 +1,7 @@
 {{define "overview"}}
 {{/* pagehead's markup, inline: its actions are chips, not a primary. */}}
 <div class="head">
-  <div class="grow"><h1 class="h1">Overview</h1><p class="sub">What is served, what needs a look, and what changed lately.</p></div>
+  <div class="grow"><h1 class="h1">Overview</h1><p class="sub">What is served, and what needs a look.</p></div>
   {{with .Metrics}}<span class="badge">Metrics <span class="mono">{{.}}</span></span>{{end}}
   <span class="badge">Region <span class="mono">{{.Region}}</span></span>
 </div>
@@ -18,24 +18,6 @@
 {{template "endpointcards" .}}
 <div class="split">
 <div>
-<div class="card">
-  <div class="cardh row">
-    <h2 class="h2">Storage</h2>
-    <a class="push" href="{{.Path}}/buckets">Manage buckets</a>
-    <div class="facts">
-      <span><strong>{{.Served}}</strong> {{if eq .Served 1}}bucket{{else}}buckets{{end}} served{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span>
-      <span><strong>{{len .Users}}</strong> {{if eq (len .Users) 1}}user{{else}}users{{end}} with <strong>{{len .State.Keys}}</strong> {{if eq (len .State.Keys) 1}}key{{else}}keys{{end}}{{if .Missing}}, <span class="warn">{{count .Missing "user" "users"}} not found on the NAS</span>{{end}}</span>
-    </div>
-  </div>
-  {{- range .Map}}
-  <div class="attn">
-    <a class="strong" href="{{$.Path}}/spaces?edit={{index .Names 0}}">{{join .Names ", "}}</a>
-    {{- if not .Used}}<span class="badge bad">Share is away</span>{{end}}
-    {{- if .NotServed}}<span class="badge bad">{{count .NotServed "bucket is" "buckets are"}} not served</span>{{end}}
-    {{- if .Used}}<span class="sub push">{{.Used}} used, {{.Free}} free</span><meter min="0" max="{{.Size}}" value="{{.Fill}}" aria-hidden="true"></meter>{{end}}
-  </div>
-  {{- end}}
-</div>
 <div class="card">
   <div class="cardh"><h2 class="h2">Needs attention</h2></div>
   {{- range .Buckets}}{{if .Closed}}
@@ -70,6 +52,24 @@
   <div class="attn"><span class="badge ok">All good</span><div class="text">Every bucket is served, and nothing needs a look.</div></div>
   {{- end}}
   <div class="foot">{{if not .State.Backup}}Backup is off.<a class="push" href="{{.Path}}/backup">Set up backup</a>{{else}}{{with .LastBackup}}{{if and .Err .File}}<span class="warn">The last backup was written, but the clean-up after it failed.</span>{{else if .Err}}<span class="bad">The last backup failed.</span>{{else}}Last backup{{end}}<span class="mono push">{{.Time.Local.Format "2006-01-02 15:04:05 MST"}}</span>{{else}}No backup written since the app started.{{end}}{{end}}</div>
+</div>
+<div class="card">
+  <div class="cardh row">
+    <h2 class="h2">Storage</h2>
+    <a class="push" href="{{.Path}}/buckets">Manage buckets</a>
+    <div class="facts">
+      <span><strong>{{.Served}}</strong> {{if eq .Served 1}}bucket{{else}}buckets{{end}} served{{if .NotServed}}, <span class="bad">{{.NotServed}} not served</span>{{end}}</span>
+      <span><strong>{{len .Users}}</strong> {{if eq (len .Users) 1}}user{{else}}users{{end}} with <strong>{{len .State.Keys}}</strong> {{if eq (len .State.Keys) 1}}key{{else}}keys{{end}}{{if .Missing}}, <span class="warn">{{count .Missing "user" "users"}} not found on the NAS</span>{{end}}</span>
+    </div>
+  </div>
+  {{- range .Map}}
+  <div class="attn">
+    <a class="strong" href="{{$.Path}}/spaces?edit={{index .Names 0}}">{{join .Names ", "}}</a>
+    {{- if not .Used}}<span class="badge bad">Share is away</span>{{end}}
+    {{- if .NotServed}}<span class="badge bad">{{count .NotServed "bucket is" "buckets are"}} not served</span>{{end}}
+    {{- if .Used}}<span class="sub push">{{.Used}} used, {{.Free}} free</span><meter min="0" max="{{.Size}}" value="{{.Fill}}" aria-hidden="true"></meter>{{end}}
+  </div>
+  {{- end}}
 </div>
 </div>
 <div>

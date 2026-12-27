@@ -59,7 +59,8 @@
     var el = document.getElementById(btn.dataset.copy);
     if (!el) return;
     var done = function () { var t = btn.dataset.label || (btn.dataset.label = btn.textContent); btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1500); };
-    var select = function () { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    // Over plain HTTP, the NAS's usual address, a page has no navigator.clipboard, but it can copy what is selected. If not even that, the text stays selected.
+    var select = function () { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); if (document.execCommand('copy')) { s.removeAllRanges(); done(); } };
     if (navigator.clipboard) navigator.clipboard.writeText(el.textContent).then(done, select); else select();
   });
 
@@ -93,11 +94,20 @@
   // Bucket name: say at once when S3 clients could not use it. The server decides.
   all('[data-bucketname]').forEach(function (input) {
     var err = input.parentNode.querySelector('[data-nameerr]'), hint = input.parentNode.querySelector('.fhint');
-    input.addEventListener('input', function () {
+    function check() {
       var bad = input.value !== '' && (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(input.value) || input.value.indexOf('..') >= 0);
       input.classList.toggle('err', bad);
       show(err, bad);
       show(hint, !bad);
+    }
+    input.addEventListener('input', check);
+    check(); // choosing a space reloads the form with the name in it
+  });
+
+  // A key's Access: a level counts only under its own choice, so setting one picks that choice.
+  all('select[name=every], select[name^="b."]').forEach(function (level) {
+    level.addEventListener('change', function () {
+      level.form.querySelector('[name=reach][value=' + (level.name === 'every' ? 'all' : 'some') + ']').checked = true;
     });
   });
 
