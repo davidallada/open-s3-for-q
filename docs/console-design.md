@@ -65,7 +65,8 @@ How both work without the script:
   label, Access's choice in effect, Set up backup's password. The browser skips a field that is still hidden when it looks, so the script focuses the
   account filter when it shows it; without the script that panel focuses nothing. An item
   panel (a space, a bucket, a user) has no `autofocus`: its first job is reading, and its first
-  field is below its facts.
+  field is below its facts. Tab stays in the container on top: the script makes the page under it
+  `inert`, except a toast, which can be dismissed over a panel.
 - **Motion.** A panel fades and rises in by CSS on load (`--t-in`). `still` in the query or a refused form turns that
   off, so a reload from inside an open panel does not animate again. The one condition
   is `view.Still` (`internal/admin/console.go`), which every panel uses. A panel that takes the
@@ -75,7 +76,8 @@ How both work without the script:
 - **The script adds** Escape, which follows the close link of the container on top: on a
   confirm over a panel it is Keep, so the confirm closes and the panel stays, without animating. In a
   search or filter field that has text, Escape clears the text instead, and the panel stays open with
-  what was ticked; pressed again, in the empty field, it closes the panel. The script also adds the
+  what was ticked; pressed again, in the empty field, it closes the panel. Enter in such a field does
+  nothing: it does not send the form around it. The script also adds the
   fade-out (`--t-out`) before a panel's close link is followed, not with reduced motion. Nothing else
   depends on it.
 

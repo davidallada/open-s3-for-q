@@ -9,6 +9,11 @@
   // The browser skips autofocus on a field that was still hidden when it looked (Add NAS user's filter), so focus it here.
   all('[hidden][data-copy], [hidden][data-tab], [hidden][data-filter]').forEach(function (el) { el.hidden = false; if (el.autofocus) el.focus({ preventScroll: true }); });
 
+  // The page under an open panel is out of reach, as it looks: Tab stays in the panel on top. A message over it can still be dismissed.
+  for (var box = all('.scrim').pop(); box && box !== document.body; box = box.parentNode) {
+    all(':scope > :not(.toast)', box.parentNode).forEach(function (el) { el.inert = el !== box; });
+  }
+
   // Paging: 10 rows at a time, over the rows the search leaves.
   var size = 10;
   function page(table, to) {
@@ -50,6 +55,8 @@
       });
       if (target.hasAttribute('data-pages')) page(target, 0);
     });
+    // The filter is not one of the form's fields: Enter in it must not send the form.
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
   });
 
   // Copy buttons: the text of the element they name.
@@ -136,7 +143,8 @@
       btn.closest('.mrow').querySelector('input').checked = !btn.hasAttribute('data-remove');
       sync();
     });
-    form.addEventListener('change', sync);
+    // Not on a change of the search: it comes with the mouse press on Add, and moving that row then loses the click.
+    form.addEventListener('change', function (e) { if (e.target.name === 'users') sync(); });
     sync();
   });
 

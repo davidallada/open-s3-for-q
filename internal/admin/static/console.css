@@ -220,7 +220,8 @@ meter::-moz-meter-bar{border-radius:var(--r-sm);background:var(--pri-bg)}
 .scrim{position:fixed;inset:0;z-index:5;background:var(--scrim);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:flex-start;padding:var(--sp-6) var(--sp-4);box-sizing:border-box;overflow:auto}
 /* The page under it does not scroll, so its scroll bar is not beside the panel's. */
 html:has(.scrim){overflow:hidden}
-.dlg{width:100%;box-sizing:border-box;margin-block:auto;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
+/* A bucket's name can be 63 characters without a space. */
+.dlg{overflow-wrap:anywhere;width:100%;box-sizing:border-box;margin-block:auto;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
 .dlg.narrow{max-width:480px}
 .dlg>form{display:flex;flex-direction:column;min-height:0;flex:1}
 .panel .dlg{max-width:600px;max-height:100%}
